@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <cstdio>
 #include <memory>
 #include <filesystem>
@@ -22,11 +23,10 @@
 #define RD_GRID_GLOBAL_GRID "Global" // used as key in hash tables over grids.
 #define RD_GRID_MAINGRID_LGR_NR 0
 
-struct rd_cell_struct;
-typedef struct rd_cell_struct rd_cell_type;
 namespace rd {
 class Grid;
-}
+struct EclipseData;
+} // namespace rd
 using rd_grid_ptr = std::unique_ptr<rd::Grid>;
 
 enum class OutsideGrid { above, below };
@@ -53,7 +53,21 @@ class Grid {
 public:
     Grid() = default;
     virtual ~Grid();
-    /** Copies would share the cell back references to the original grid. */
+
+    /** The data only meaningful for grids read from Eclipse files (dual
+        porosity, coarse cells, LGRs and non neighbour connections). Null for
+        grids that only hold GRDECL keywords. */
+    virtual EclipseData *eclipse_data() { return nullptr; }
+    virtual const EclipseData *eclipse_data() const { return nullptr; }
+
+    /** False for cells which have no geometry in the file. */
+    virtual bool cell_has_geometry(size_t) const { return true; }
+
+    /** Recounts the active indices from actnum and the coarse groups. */
+    void update_active_index();
+    /** matrix is 0 and fracture is 1 */
+    std::optional<size_t> active_index_of(size_t global_index, int which) const;
+    std::optional<size_t> global_index_of(size_t active_index, int which) const;
     Grid(const Grid &) = delete;
     Grid &operator=(const Grid &) = delete;
 
@@ -69,48 +83,20 @@ public:
     size_t total_active_fracture;
     std::vector<bool> visited; /* internal helper used when searching for index
                                  - empty when unused. */
-    std::vector<std::optional<size_t>>
-        index_map;                     /* this a list of nx*ny*nz elements,
-                      where nullopt means inactive cell. */
-    std::vector<size_t> inv_index_map; /* this is list of total_active elements
-                                          - which point back to the index_map. */
-    std::vector<std::optional<size_t>>
-        fracture_index_map; /* For fractures: this a list of nx*ny*nz elements,
-                               where nullopt means inactive cell .*/
-    std::vector<size_t>
-        inv_fracture_index_map; /* For fractures: this is list of total_active elements
-                                   - which point back to the index_map. */
-    std::vector<rd_cell_type> cells;
+    /** The activity of each cell as read: bit 1 is matrix, bit 2 is fracture.
+        Active indices are not stored, they are counted from this when asked
+        for, using rank_blocks as a skip list. */
+    std::vector<uint8_t> actnum;
+    /** For matrix (0) and fracture (1) the number of active indices handed out
+        before the first cell of each block of rank_block_size cells. */
+    std::array<std::vector<uint32_t>, 2> rank_blocks;
+    static constexpr size_t rank_block_size = 32;
+    /** Cells with geometry that is suspicious, see taint_cells. */
+    std::vector<bool> tainted;
 
-    std::optional<std::string>
-        parent_name; /* the name of the parent for a nested lgr
-                        - for the main grid, and also a lgr descending directly
-                        from the main grid this will be nullopt. */
-    std::unordered_map<std::string, rd::Grid *> children;
-    const rd::Grid *parent_grid; /* the parent grid for this (lgr)
-                                         - NULL for the main grid. */
     const rd::Grid *global_grid; /* the global grid
                                         - NULL for the main grid. */
 
-    bool coarsening_active;
-    /** Group numbers are file supplied and may be sparse, so the groups are
-        stored by number rather than in a vector indexed by number. */
-    std::unordered_map<int, rd_coarse_cell_ptr> coarse_cells;
-    /** the two fields below are for *storing* lgr grid instances. observe
-        that these fields will be NULL for lgr grids, i.e. grids with
-        lgr_nr > 0. */
-    std::vector<rd_grid_ptr>
-        LGR_list; /* a vector of rd_grid instances for LGRs. The index
-                     corresponds to the order LGRs are read from file.
-                     The vector is empty except for the main grid.*/
-    std::vector<size_t>
-        lgr_index_map; /* a vector that maps LGR-nr for EGRID files to index into the LGR_list.*/
-    std::unordered_map<std::string, rd::Grid *>
-        LGR_hash; /* a hash of pointers to rd_grid instances - for name based lookup of lgr. */
-    int parent_box[6]; /* integers i1,i2, j1,j2, k1,k2 of the parent grid region
-                          containing this lgr. the indices are inclusive - zero offset */
-
-    int dualp_flag;
     bool mapaxes_enabled;
     double unit_x[2];
     double unit_y[2];
@@ -178,9 +164,9 @@ public:
         return RD_GRID_ZCORN_SIZE(this->nx, this->ny, this->nz);
     }
 
-    bool have_coarse_cells() const { return !this->coarse_cells.empty(); }
+    bool have_coarse_cells() const;
 
-    size_t get_num_coarse_groups() const { return this->coarse_cells.size(); }
+    size_t get_num_coarse_groups() const;
 
     bool cell_in_coarse_group1(size_t global_index) const;
 

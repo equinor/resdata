@@ -1,11 +1,63 @@
 #pragma once
 
 #include <array>
+#include <limits>
+#include <unordered_map>
 #include <vector>
+
+#include <resdata/rd_kw_magic.hpp>
 
 #include <resdata/rd_grid.hpp>
 
 namespace rd {
+
+/** What a grid read from an Eclipse file knows beyond its geometry and
+    actnum. Everything here is derived from the arrays read from the file or
+    sparse; a plain GRDECL grid has none of it. */
+struct EclipseData {
+    static constexpr size_t no_cell = std::numeric_limits<size_t>::max();
+
+    int dualp_flag = FILEHEAD_SINGLE_POROSITY;
+
+    bool coarsening_active = false;
+    /** The coarse group of each cell, -1 when it is not coarsened. Empty when
+        the grid has no coarse cells. */
+    std::vector<int> coarse_group;
+    /** Group numbers are file supplied and may be sparse, so the groups are
+        stored by number rather than in a vector indexed by number. */
+    std::unordered_map<int, rd_coarse_cell_ptr> coarse_cells;
+
+    /** The host cell of each cell in an LGR, no_cell for normal cells. Empty
+        for grids which are not LGRs. */
+    std::vector<size_t> host_cell;
+    /** The LGR refining a host cell, only for cells which are refined. */
+    std::unordered_map<size_t, const rd::Grid *> cell_lgr;
+
+    std::optional<std::string> parent_name;
+    std::unordered_map<std::string, rd::Grid *> children;
+    const rd::Grid *parent_grid = nullptr;
+
+    /** The LGRs in order of occurrence in the file; only for the main grid. */
+    std::vector<rd_grid_ptr> LGR_list;
+    /** Maps LGR-nr for EGRID files to index into the LGR_list. */
+    std::vector<size_t> lgr_index_map;
+    std::unordered_map<std::string, rd::Grid *> LGR_hash;
+    /** i1,i2, j1,j2, k1,k2 of the parent grid region containing this lgr,
+        inclusive and zero offset. */
+    int parent_box[6] = {0, 0, 0, 0, 0, 0};
+
+    /** Non neighbour connections, only for cells with any. */
+    std::unordered_map<size_t, nnc_info_ptr> nnc;
+
+    int coarse_group_of(size_t global_index) const {
+        return coarse_group.empty() ? -1 : coarse_group[global_index];
+    }
+    std::optional<size_t> host_cell_of(size_t global_index) const {
+        if (host_cell.empty() || host_cell[global_index] == no_cell)
+            return std::nullopt;
+        return host_cell[global_index];
+    }
+};
 
 /** A corner point grid as given by the GRDECL keywords COORD and ZCORN.
 
@@ -25,7 +77,12 @@ public:
 };
 
 /** A grid read from an EGRID file, which stores its geometry as a GRDECL grid. */
-class EGrid : public GrdeclGrid {};
+class EGrid : public GrdeclGrid {
+public:
+    EclipseData eclipse;
+    EclipseData *eclipse_data() override { return &eclipse; }
+    const EclipseData *eclipse_data() const override { return &eclipse; }
+};
 
 /** A grid read from a GRID file, which stores the eight corners of each cell
     as single precision floats. */
@@ -35,6 +92,13 @@ public:
         file have has_geometry == false. */
     std::vector<std::array<float, 24>> corners;
     std::vector<bool> has_geometry;
+    EclipseData eclipse;
+
+    EclipseData *eclipse_data() override { return &eclipse; }
+    const EclipseData *eclipse_data() const override { return &eclipse; }
+    bool cell_has_geometry(size_t global_index) const override {
+        return has_geometry[global_index];
+    }
 
     void get_cell_corners(size_t global_index,
                           CellCorners &corners) const override;
@@ -49,6 +113,10 @@ public:
     std::array<double, 3> ivec{};
     std::array<double, 3> jvec{};
     std::array<double, 3> kvec{};
+    EclipseData eclipse;
+
+    EclipseData *eclipse_data() override { return &eclipse; }
+    const EclipseData *eclipse_data() const override { return &eclipse; }
 
     void get_cell_corners(size_t global_index,
                           CellCorners &corners) const override;
