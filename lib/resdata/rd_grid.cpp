@@ -618,8 +618,6 @@ static void point_copy_values(point_type *p, const point_type *src) {
     4 /* Keep invalid cells out of real-world calculations with some heuristics.*/
 #define CELL_FLAG_VOLUME 8
 
-typedef struct rd_cell_struct rd_cell_type;
-
 #define GET_CELL_FLAG(cell, flag)                                              \
     (((cell->cell_flags & (flag)) == 0) ? false : true)
 #define SET_CELL_FLAG(cell, flag) ((cell->cell_flags |= (flag)))
@@ -655,142 +653,9 @@ struct rd_cell_struct {
     rd_cell_struct &operator=(const rd_cell_struct &) = delete;
 };
 
+rd::Grid::~Grid() = default;
+
 static UnitSystem check_unit_system(const rd::KW *gridunit_kw);
-#define RD_GRID_ID 991010
-
-struct rd_grid_struct {
-    UTIL_TYPE_ID_DECLARATION;
-    size_t
-        lgr_nr; /* EGRID files: corresponds to item 4 in gridhead - 0 for the main grid.
-                   GRID files: 0 for the main grid, then 1 -> number of LGRs in
-                               order read from file*/
-    std::string name;  /* the name of the file for the main grid
-                        - name of the lgr for lgrs. */
-    size_t ny, nz, nx; /* validated non-negative in alloc_empty */
-    size_t size;       /* == nx*ny*nz */
-    size_t total_active;
-    size_t total_active_fracture;
-    std::vector<bool> visited; /* internal helper used when searching for index
-                                 - empty when unused. */
-    std::vector<std::optional<size_t>>
-        index_map;                     /* this a list of nx*ny*nz elements,
-                      where nullopt means inactive cell. */
-    std::vector<size_t> inv_index_map; /* this is list of total_active elements
-                                          - which point back to the index_map. */
-    std::vector<std::optional<size_t>>
-        fracture_index_map; /* For fractures: this a list of nx*ny*nz elements,
-                               where nullopt means inactive cell .*/
-    std::vector<size_t>
-        inv_fracture_index_map; /* For fractures: this is list of total_active elements
-                                   - which point back to the index_map. */
-    std::vector<rd_cell_type> cells;
-
-    std::optional<std::string>
-        parent_name; /* the name of the parent for a nested lgr
-                        - for the main grid, and also a lgr descending directly
-                        from the main grid this will be nullopt. */
-    std::unordered_map<std::string, rd_grid_type *> children;
-    const rd_grid_type *parent_grid; /* the parent grid for this (lgr)
-                                         - NULL for the main grid. */
-    const rd_grid_type *global_grid; /* the global grid
-                                        - NULL for the main grid. */
-
-    bool coarsening_active;
-    // Group numbers are file supplied and may be sparse, so the groups are
-    // stored by number rather than in a vector indexed by number.
-    std::unordered_map<int, rd_coarse_cell_ptr> coarse_cells;
-    // the two fields below are for *storing* lgr grid instances. observe
-    // that these fields will be NULL for lgr grids, i.e. grids with
-    // lgr_nr > 0.
-    std::vector<rd_grid_ptr>
-        LGR_list; /* a vector of rd_grid instances for LGRs. The index
-                     corresponds to the order LGRs are read from file.
-                     The vector is empty except for the main grid.*/
-    std::vector<size_t>
-        lgr_index_map; /* a vector that maps LGR-nr for EGRID files to index into the LGR_list.*/
-    std::unordered_map<std::string, rd_grid_type *>
-        LGR_hash; /* a hash of pointers to rd_grid instances - for name based lookup of lgr. */
-    int parent_box[6]; /* integers i1,i2, j1,j2, k1,k2 of the parent grid region
-                          containing this lgr. the indices are inclusive - zero offset */
-
-    int dualp_flag;
-    bool mapaxes_enabled;
-    double unit_x[2];
-    double unit_y[2];
-    double origo[2];
-    std::optional<std::array<float, 6>> mapaxes;
-    std::unique_ptr<rd::KW> coord_kw{
-        nullptr}; /* Retained for writing the grid to file.
-                                    In principal it should be possible to
-                                    recalculate this from the cell coordinates,
-                                    but in cases with skewed cells this has proved
-                                    numerically challenging. */
-
-    UnitSystem unit_system;
-    int eclipse_version;
-
-    UnitSystem get_unit_system() const { return this->unit_system; }
-
-    // Only checks that i,j,k are in the required intervals:
-    //
-    // 0 <= i < nx
-    // 0 <= j < ny
-    // 0 <= k < nz
-    bool ijk_valid(size_t i, size_t j, size_t k) const {
-        return i < this->nx && j < this->ny && k < this->nz;
-    }
-
-    void get_dims(size_t *nx, size_t *ny, size_t *nz,
-                  size_t *active_size) const {
-        if (nx != NULL)
-            *nx = this->nx;
-        if (ny != NULL)
-            *ny = this->ny;
-        if (nz != NULL)
-            *nz = this->nz;
-        if (active_size != NULL)
-            *active_size = this->total_active;
-    }
-
-    size_t get_nx() const { return this->nx; }
-
-    size_t get_ny() const { return this->ny; }
-
-    size_t get_nz() const { return this->nz; }
-
-    size_t get_nactive() const { return this->total_active; }
-
-    size_t get_nactive_fracture() const { return this->total_active_fracture; }
-
-    // This function returns the lgr_nr field of the grid; for GRID files, this
-    // is just the occurence number in the grid file. Starting with 0 at the main
-    // grid, and then increasing consecutively through the lgr sections.
-    // For EGRID files, this is the LGR number (fourth element in the
-    // gridhead).
-    size_t get_lgr_nr() const { return this->lgr_nr; }
-
-    const char *get_name() const {
-        return this->name.empty() ? NULL : this->name.c_str();
-    }
-
-    size_t get_global_size() const { return this->size; }
-
-    size_t get_active_size() const { return this->get_nactive(); }
-
-    bool use_mapaxes() const { return this->mapaxes_enabled; }
-
-    size_t get_coord_size() const {
-        return RD_GRID_COORD_SIZE(this->nx, this->ny);
-    }
-
-    size_t get_zcorn_size() const {
-        return RD_GRID_ZCORN_SIZE(this->nx, this->ny, this->nz);
-    }
-
-    bool have_coarse_cells() const { return !this->coarse_cells.empty(); }
-
-    size_t get_num_coarse_groups() const { return this->coarse_cells.size(); }
-};
 
 UnitSystem rd_grid_get_unit_system(const rd_grid_type *grid) {
     return grid->get_unit_system();
@@ -1284,9 +1149,6 @@ static void rd_cell_init_regular(rd_cell_type &cell, const double *offset,
         cell.active = CELL_ACTIVE;
 }
 
-UTIL_SAFE_CAST_FUNCTION(rd_grid, RD_GRID_ID);
-UTIL_IS_INSTANCE_FUNCTION(rd_grid, RD_GRID_ID);
-
 /** this function uses heuristics in an attempt to mark cells with
     wrong geometry - see further comments in the function
     rd_cell_taint_cell() which actually does it. */
@@ -1330,7 +1192,6 @@ static rd_grid_type *alloc_empty(rd_grid_type *global_grid,
         return NULL;
 
     rd_grid_type *grid = new rd_grid_type();
-    UTIL_TYPE_ID_INIT(grid, RD_GRID_ID);
     grid->total_active = 0;
     grid->total_active_fracture = 0;
     grid->nx = nx;
