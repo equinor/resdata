@@ -90,37 +90,32 @@ following content:
 */
 
 struct rd_coarse_cell_struct {
-    // {i1, i2 , j1 , j2 , k1 , k2}, empty until the first update
-    std::optional<std::array<size_t, 6>> ijk;
+    // {i1, i2 , j1 , j2 , k1 , k2}
+    std::array<size_t, 6> ijk;
     std::optional<size_t> active_index;
     std::optional<size_t> active_fracture_index;
 
-    bool __cell_list_sorted;
-    std::vector<size_t> cell_list;
+    std::vector<size_t> cell_list; // sorted
     std::vector<size_t> active_cells;
     std::vector<int> active_values;
 };
 
-rd_coarse_cell_ptr rd_coarse_cell_alloc() {
+rd_coarse_cell_ptr rd_coarse_cell_alloc(std::vector<size_t> cell_list,
+                                        const std::array<size_t, 6> &box) {
     rd_coarse_cell_ptr coarse_cell{new rd_coarse_cell_struct,
                                    rd_coarse_cell_free};
-
-    coarse_cell->ijk = std::nullopt;
-    coarse_cell->active_index = std::nullopt;
-    coarse_cell->active_fracture_index = std::nullopt;
-    coarse_cell->__cell_list_sorted = false;
+    coarse_cell->ijk = box;
+    coarse_cell->cell_list = std::move(cell_list);
     return coarse_cell;
 }
 
 static void rd_coarse_cell_fprintf(const rd_coarse_cell_type *coarse_cell,
                                    FILE *stream) {
     fprintf(stream, "Coarse box: \n");
-    if (coarse_cell->ijk) {
-        const auto &ijk = *coarse_cell->ijk;
-        fprintf(stream, "   i             : %3zu - %3zu\n", ijk[0], ijk[1]);
-        fprintf(stream, "   j             : %3zu - %3zu\n", ijk[2], ijk[3]);
-        fprintf(stream, "   k             : %3zu - %3zu\n", ijk[4], ijk[5]);
-    }
+    const auto &ijk = coarse_cell->ijk;
+    fprintf(stream, "   i             : %3zu - %3zu\n", ijk[0], ijk[1]);
+    fprintf(stream, "   j             : %3zu - %3zu\n", ijk[2], ijk[3]);
+    fprintf(stream, "   k             : %3zu - %3zu\n", ijk[4], ijk[5]);
     fprintf(stream, "   active_cells  : ");
     for (size_t cell : coarse_cell->active_cells)
         fprintf(stream, "%5zu ", cell);
@@ -160,53 +155,18 @@ bool rd_coarse_cell_equal(const rd_coarse_cell_type *coarse_cell1,
     return equal;
 }
 
-/*
-  Should not be called more than once with the same arguments; that is
-  not checked.
-*/
-
-void rd_coarse_cell_update(rd_coarse_cell_type *coarse_cell, size_t i, size_t j,
-                           size_t k, size_t global_index) {
-    if (coarse_cell->ijk) {
-        auto &ijk = *coarse_cell->ijk;
-        ijk[0] = std::min(ijk[0], i);
-        ijk[2] = std::min(ijk[2], j);
-        ijk[4] = std::min(ijk[4], k);
-
-        ijk[1] = std::max(ijk[1], i);
-        ijk[3] = std::max(ijk[3], j);
-        ijk[5] = std::max(ijk[5], k);
-    } else {
-        coarse_cell->ijk = std::array<size_t, 6>{i, i, j, j, k, k};
-    }
-
-    coarse_cell->cell_list.push_back(global_index);
-    coarse_cell->__cell_list_sorted = false;
-}
-
 void rd_coarse_cell_free(rd_coarse_cell_type *coarse_cell) {
     delete coarse_cell;
 }
 
-static void rd_coarse_cell_sort(rd_coarse_cell_type *coarse_cell) {
-    if (!coarse_cell->__cell_list_sorted) {
-        std::sort(coarse_cell->cell_list.begin(), coarse_cell->cell_list.end());
-        coarse_cell->__cell_list_sorted = true;
-    }
-}
-
 const std::vector<size_t> &
-rd_coarse_cell_get_index_vector(rd_coarse_cell_type *coarse_cell) {
-    rd_coarse_cell_sort(coarse_cell);
+rd_coarse_cell_get_index_vector(const rd_coarse_cell_type *coarse_cell) {
     return coarse_cell->cell_list;
 }
 
 const std::array<size_t, 6> &
 rd_coarse_cell_get_box(const rd_coarse_cell_type *coarse_cell) {
-    if (!coarse_cell->ijk)
-        throw std::logic_error(
-            "rd_coarse_cell_get_box: the coarse cell is empty");
-    return *coarse_cell->ijk;
+    return coarse_cell->ijk;
 }
 
 void rd_coarse_cell_reset_active_index(rd_coarse_cell_type *coarse_cell) {

@@ -13,18 +13,18 @@ using rd_coarse_cell_ptr =
 
 bool rd_coarse_cell_equal(const rd_coarse_cell_type *coarse_cell1,
                           const rd_coarse_cell_type *coarse_cell2);
-rd_coarse_cell_ptr rd_coarse_cell_alloc();
-void rd_coarse_cell_update(rd_coarse_cell_type *coarse_cell, size_t i, size_t j,
-                           size_t k, size_t global_index);
+/* Creates a coarse cell from the sorted global indices of its cells and their
+   bounding box as {i1, i2, j1, j2, k1, k2}. */
+rd_coarse_cell_ptr rd_coarse_cell_alloc(std::vector<size_t> cell_list,
+                                        const std::array<size_t, 6> &box);
 
-/* The bounding box of the coarse cell as {i1, i2, j1, j2, k1, k2}. Only valid
-   after rd_coarse_cell_update() has been called at least once. */
+/* The bounding box of the coarse cell as {i1, i2, j1, j2, k1, k2}. */
 const std::array<size_t, 6> &
 rd_coarse_cell_get_box(const rd_coarse_cell_type *coarse_cell);
 
 /* The global indices of all the cells in the coarse group, sorted ascending. */
 const std::vector<size_t> &
-rd_coarse_cell_get_index_vector(rd_coarse_cell_type *coarse_cell);
+rd_coarse_cell_get_index_vector(const rd_coarse_cell_type *coarse_cell);
 
 void rd_coarse_cell_reset_active_index(rd_coarse_cell_type *coarse_cell);
 void rd_coarse_cell_update_index(rd_coarse_cell_type *coarse_cell,

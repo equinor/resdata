@@ -1,8 +1,12 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <limits>
+#include <optional>
+#include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include <resdata/rd_kw_magic.hpp>
@@ -19,13 +23,19 @@ struct EclipseData {
 
     int dualp_flag = FILEHEAD_SINGLE_POROSITY;
 
-    bool coarsening_active = false;
-    /** The coarse group of each cell, -1 when it is not coarsened. Empty when
-        the grid has no coarse cells. */
-    std::vector<int> coarse_group;
-    /** Group numbers are file supplied and may be sparse, so the groups are
-        stored by number rather than in a vector indexed by number. */
-    std::unordered_map<int, rd_coarse_cell_ptr> coarse_cells;
+    /** The coarse groups with their zero based, file supplied group number,
+        sorted by number. Group numbers may be sparse. Empty when the grid has
+        no coarse cells. */
+    std::vector<std::pair<int, rd_coarse_cell_ptr>> coarse_cells;
+    /** A maximal range of consecutive global indices in one coarse group;
+        group is an index into coarse_cells. */
+    struct CoarseRun {
+        size_t begin;
+        size_t end;
+        size_t group;
+    };
+    /** The runs of all the coarse groups, sorted by begin. */
+    std::vector<CoarseRun> coarse_runs;
 
     /** The host cell of each cell in an LGR, no_cell for normal cells. Empty
         for grids which are not LGRs. */
@@ -49,8 +59,29 @@ struct EclipseData {
     /** Non neighbour connections, only for cells with any. */
     std::unordered_map<size_t, nnc_info_ptr> nnc;
 
+    /** The index into coarse_cells of the group of the cell, or nullopt when
+        the cell is not coarsened. */
+    std::optional<size_t> coarse_index_of(size_t global_index) const {
+        auto it = std::upper_bound(coarse_runs.begin(), coarse_runs.end(),
+                                   global_index,
+                                   [](size_t index, const CoarseRun &run) {
+                                       return index < run.begin;
+                                   });
+        if (it == coarse_runs.begin())
+            return std::nullopt;
+        --it;
+        if (global_index >= it->end)
+            return std::nullopt;
+        return it->group;
+    }
+    /** The group number of the cell, -1 when it is not coarsened. */
     int coarse_group_of(size_t global_index) const {
-        return coarse_group.empty() ? -1 : coarse_group[global_index];
+        const auto index = coarse_index_of(global_index);
+        return index ? coarse_cells[*index].first : -1;
+    }
+    rd_coarse_cell_type *coarse_cell_of(size_t global_index) const {
+        const auto index = coarse_index_of(global_index);
+        return index ? coarse_cells[*index].second.get() : nullptr;
     }
     std::optional<size_t> host_cell_of(size_t global_index) const {
         if (host_cell.empty() || host_cell[global_index] == no_cell)
