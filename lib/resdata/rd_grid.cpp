@@ -604,7 +604,7 @@ static void point_copy_values(point_type *p, const point_type *src) {
     point_set(p, src->x, src->y, src->z);
 }
 
-/* Indices used in the cell->active_index[] array. */
+/** Indices used in the cell->active_index[] array. */
 #define MATRIX_INDEX 0
 #define FRACTURE_INDEX 1
 
@@ -653,7 +653,7 @@ struct rd_cell_struct {
     rd_cell_struct &operator=(const rd_cell_struct &) = delete;
 };
 
-static UnitSystem rd_grid_check_unit_system(const rd::KW *gridunit_kw);
+static UnitSystem check_unit_system(const rd::KW *gridunit_kw);
 #define RD_GRID_ID 991010
 
 struct rd_grid_struct {
@@ -664,7 +664,7 @@ struct rd_grid_struct {
                                order read from file*/
     std::string name;  /* the name of the file for the main grid
                         - name of the lgr for lgrs. */
-    size_t ny, nz, nx; /* validated non-negative in rd_grid_alloc_empty */
+    size_t ny, nz, nx; /* validated non-negative in alloc_empty */
     size_t size;       /* == nx*ny*nz */
     size_t total_active;
     size_t total_active_fracture;
@@ -694,12 +694,12 @@ struct rd_grid_struct {
                                         - NULL for the main grid. */
 
     bool coarsening_active;
-    /* Group numbers are file supplied and may be sparse, so the groups are
-       stored by number rather than in a vector indexed by number. */
+    // Group numbers are file supplied and may be sparse, so the groups are
+    // stored by number rather than in a vector indexed by number.
     std::unordered_map<int, rd_coarse_cell_ptr> coarse_cells;
-    /* the two fields below are for *storing* lgr grid instances. observe
-    that these fields will be NULL for lgr grids, i.e. grids with
-    lgr_nr > 0. */
+    // the two fields below are for *storing* lgr grid instances. observe
+    // that these fields will be NULL for lgr grids, i.e. grids with
+    // lgr_nr > 0.
     std::vector<rd_grid_ptr>
         LGR_list; /* a vector of rd_grid instances for LGRs. The index
                      corresponds to the order LGRs are read from file.
@@ -789,8 +789,8 @@ static void rd_cell_dump_ascii(rd_cell_type &cell, size_t i, size_t j, size_t k,
     fprintf(stream, "\n");
 }
 
-/* Grid dimensions are size_t in memory but int in files */
-static int rd_grid_checked_int(size_t value, const char *what) {
+/** Grid dimensions are size_t in memory but int in files */
+static int checked_int(size_t value, const char *what) {
     if (value > static_cast<size_t>(std::numeric_limits<int>::max()))
         throw std::invalid_argument(
             fmt::format("{} too large to be written as int: {}", what, value));
@@ -804,11 +804,10 @@ static void rd_cell_fwrite_GRID(const rd_grid_type *grid,
                                 const std::unique_ptr<rd::KW> &coords_kw,
                                 const std::unique_ptr<rd::KW> &corners_kw,
                                 ERT::FortIO &fortio) {
-    coords_kw->at<int>(0) = rd_grid_checked_int(i + 1, "i");
-    coords_kw->at<int>(1) = rd_grid_checked_int(j + 1, "j");
-    coords_kw->at<int>(2) = rd_grid_checked_int(k + 1, "k");
-    coords_kw->at<int>(3) =
-        rd_grid_checked_int(global_index + 1, "global_index");
+    coords_kw->at<int>(0) = checked_int(i + 1, "i");
+    coords_kw->at<int>(1) = checked_int(j + 1, "j");
+    coords_kw->at<int>(2) = checked_int(k + 1, "k");
+    coords_kw->at<int>(3) = checked_int(global_index + 1, "global_index");
 
     coords_kw->at<int>(4) = 0;
     if (fracture_cell) {
@@ -876,10 +875,8 @@ static double rd_cell_max_z(const rd_cell_type &cell) {
                 cell.corner_list[6].z, cell.corner_list[7].z);
 }
 
-/**
-   the grid can be rotated so that it is not safe to consider only one
-   plane for the x/y min/max.
-*/
+/** the grid can be rotated so that it is not safe to consider only one
+    plane for the x/y min/max. */
 
 static double rd_cell_min_x(const rd_cell_type &cell) {
     return min8(cell.corner_list[0].x, cell.corner_list[1].x,
@@ -909,38 +906,36 @@ static double rd_cell_max_y(const rd_cell_type &cell) {
                 cell.corner_list[6].y, cell.corner_list[7].y);
 }
 
-/**
-   The problem is that some grids have invalid cells. Typically
-   the cells accomodating numerical aquifers are located at an utm
-   position (0,0).
+/** The problem is that some grids have invalid cells. Typically
+    the cells accomodating numerical aquifers are located at an utm
+    position (0,0).
 
-   Cells which have some pillars located in (0,0) and some cells
-   located among the rest of the grid become completely warped - with
-   insane volumes, parts of the reservoir volume doubly covered, and
-   so on.
+    Cells which have some pillars located in (0,0) and some cells
+    located among the rest of the grid become completely warped - with
+    insane volumes, parts of the reservoir volume doubly covered, and
+    so on.
 
-   To keep these cells out of the real-world (i.e. involving utm
-   coordinates) computations they are marked as 'tainted' in this
-   function. The tainting procedure is completely heuristic, and
-   probably wrong.
+    To keep these cells out of the real-world (i.e. involving utm
+    coordinates) computations they are marked as 'tainted' in this
+    function. The tainting procedure is completely heuristic, and
+    probably wrong.
 
-   --------------
+    --------------
 
-   There is second heuristic which marks cells as invalid. In some
-   cases (which ??) cells outside the area of interest are just set to
-   have all four corner at the same arbitrary depth; these cells are
-   inactive and do not affect flow simulations - however the arbitrary
-   location of the cells warps visualisation of normal inactive cells
-   completely. We therefore try to invalidate such cells here. The
-   algorithm used is the same as used for RMS; however RMS will mark
-   the cells as inactive - whereas we mark already inactive cells as
-   invalid.
+    There is second heuristic which marks cells as invalid. In some
+    cases (which ??) cells outside the area of interest are just set to
+    have all four corner at the same arbitrary depth; these cells are
+    inactive and do not affect flow simulations - however the arbitrary
+    location of the cells warps visualisation of normal inactive cells
+    completely. We therefore try to invalidate such cells here. The
+    algorithm used is the same as used for RMS; however RMS will mark
+    the cells as inactive - whereas we mark already inactive cells as
+    invalid.
 
-   It is very important that this mechanism is NOT used to set cells
-   to inactive; as that will break completely when it comes to
-   e.g. data like PRESSURE and SWAT which are defined as a number of
-   active elements.
- */
+    It is very important that this mechanism is NOT used to set cells
+    to inactive; as that will break completely when it comes to
+    e.g. data like PRESSURE and SWAT which are defined as a number of
+    active elements. */
 
 static void rd_cell_taint_cell(rd_cell_type *cell) {
     for (auto &p : cell->corner_list) {
@@ -950,7 +945,7 @@ static void rd_cell_taint_cell(rd_cell_type *cell) {
         }
     }
 
-    /* Second heuristic to invalidate cells. */
+    // Second heuristic to invalidate cells.
     if (cell->active == CELL_NOT_ACTIVE) {
         if (!GET_CELL_FLAG(cell, CELL_FLAG_TAINTED)) {
             const point_type p0 = cell->corner_list[0];
@@ -986,11 +981,9 @@ static int rd_cell_get_twist(const rd_cell_type &cell) {
     return twist_count;
 }
 
-/**
-   Observe that when allocating based on a grid file not all cells are
-   necessarily accessed beyond this function. In general not all cells
-   will have a coords/corners section in the grid file.
-*/
+/** Observe that when allocating based on a grid file not all cells are
+    necessarily accessed beyond this function. In general not all cells
+    will have a coords/corners section in the grid file. */
 static void rd_cell_init(rd_cell_type *cell, bool init_valid) {
     cell->active = CELL_NOT_ACTIVE;
     cell->lgr = NULL;
@@ -1095,14 +1088,12 @@ struct tetrahedron_struct {
     point_type p3;
 };
 
-/**
-  Calculates the volume of a tetrahedron, a normalization of 1/6 is
-  omitted.
-*/
+/** Calculates the volume of a tetrahedron, a normalization of 1/6 is
+    omitted. */
 static inline double tetrahedron_volume6(tetrahedron_type tet) {
     point_type bxc;
 
-    /* vector subtraction */
+    // vector subtraction
     tet.p0.x -= tet.p3.x;
     tet.p0.y -= tet.p3.y;
     tet.p0.z -= tet.p3.z;
@@ -1115,12 +1106,12 @@ static inline double tetrahedron_volume6(tetrahedron_type tet) {
     tet.p2.y -= tet.p3.y;
     tet.p2.z -= tet.p3.z;
 
-    /* cross product */
+    // cross product
     bxc.x = tet.p1.y * tet.p2.z - tet.p1.z * tet.p2.y;
     bxc.y = -(tet.p1.x * tet.p2.z - tet.p1.z * tet.p2.x);
     bxc.z = tet.p1.x * tet.p2.y - tet.p1.y * tet.p2.x;
 
-    /* dot product */
+    // dot product
     return tet.p0.x * bxc.x + tet.p0.y * bxc.y + tet.p0.z * bxc.z;
 }
 
@@ -1165,11 +1156,9 @@ static double parallelogram_area3d(const point_type *p0, const point_type *p1,
     return sqrt(point_dot_product(&c, &c));
 }
 
-/**
- * Returns true if and only if point p is contained in the triangle denoted by
- * p0, p1 and p2. Note that if the triangle is a line, the function will still
- * return true if the point lies on the line segment.
- */
+/** Returns true if and only if point p is contained in the triangle denoted by
+    p0, p1 and p2. Note that if the triangle is a line, the function will still
+    return true if the point lies on the line segment. */
 static bool triangle_contains3d(const point_type *p0, const point_type *p1,
                                 const point_type *p2, const point_type *p) {
     double epsilon = 1e-10;
@@ -1199,13 +1188,11 @@ static bool triangle_contains3d(const point_type *p0, const point_type *p1,
     return (fabs(vt - (v1 + v2 + v3)) < epsilon);
 }
 
-/**
-       lower layer:   upper layer
+/** lower layer:   upper layer
 
-         2---3           6---7
-         |   |           |   |
-         0---1           4---5
-*/
+    2---3           6---7
+    |   |           |   |
+    0---1           4---5 */
 static void rd_cell_init_regular(rd_cell_type &cell, const double *offset,
                                  size_t global_index, const double *ivec,
                                  const double *jvec, const double *kvec,
@@ -1236,18 +1223,16 @@ static void rd_cell_init_regular(rd_cell_type &cell, const double *offset,
 UTIL_SAFE_CAST_FUNCTION(rd_grid, RD_GRID_ID);
 UTIL_IS_INSTANCE_FUNCTION(rd_grid, RD_GRID_ID);
 
-/**
-   this function uses heuristics in an attempt to mark cells with
-   wrong geometry - see further comments in the function
-   rd_cell_taint_cell() which actually does it.
-*/
-static void rd_grid_taint_cells(rd_grid_type *rd_grid) {
+/** this function uses heuristics in an attempt to mark cells with
+    wrong geometry - see further comments in the function
+    rd_cell_taint_cell() which actually does it. */
+static void taint_cells(rd_grid_type *rd_grid) {
     for (auto &cell : rd_grid->cells) {
         rd_cell_taint_cell(&cell);
     }
 }
 
-static bool rd_grid_alloc_cells(rd_grid_type *grid, bool init_valid) {
+static bool alloc_cells(rd_grid_type *grid, bool init_valid) {
     try {
         grid->cells.resize(grid->size);
     } catch (const std::bad_alloc &) {
@@ -1260,18 +1245,16 @@ static bool rd_grid_alloc_cells(rd_grid_type *grid, bool init_valid) {
     return true;
 }
 
-/**
-   will create a new blank grid instance. if the global_grid argument
-   is != NULL the newly created grid instance will copy the mapaxes
-   transformations; and set the global_grid pointer of the new grid
-   instance. apart from that no further lgr-relationsip initialisation
-   is performed.
-*/
-static rd_grid_type *rd_grid_alloc_empty(rd_grid_type *global_grid,
-                                         UnitSystem unit_system, int dualp_flag,
-                                         size_t nx, size_t ny, size_t nz,
-                                         size_t lgr_nr, bool init_valid) {
-    /* Check for int overflow in a roundabout way */
+/** will create a new blank grid instance. if the global_grid argument
+    is != NULL the newly created grid instance will copy the mapaxes
+    transformations; and set the global_grid pointer of the new grid
+    instance. apart from that no further lgr-relationsip initialisation
+    is performed. */
+static rd_grid_type *alloc_empty(rd_grid_type *global_grid,
+                                 UnitSystem unit_system, int dualp_flag,
+                                 size_t nx, size_t ny, size_t nz, size_t lgr_nr,
+                                 bool init_valid) {
+    // Check for int overflow in a roundabout way
     constexpr size_t max_size = INT_MAX;
     if (nx > max_size || ny > max_size || nz > max_size)
         return NULL;
@@ -1298,11 +1281,9 @@ static rd_grid_type *rd_grid_alloc_empty(rd_grid_type *global_grid,
     grid->unit_system = unit_system;
 
     if (global_grid != NULL) {
-        /*
-        this is an lgr instance, and we inherit the global grid
-        transformations from the main grid. The underlying mapaxes
-        pointer is jest left at NULL for lgr instances.
-        */
+        // this is an lgr instance, and we inherit the global grid
+        // transformations from the main grid. The underlying mapaxes
+        // pointer is jest left at NULL for lgr instances.
         grid->unit_x[0] = global_grid->unit_x[0];
         grid->unit_x[1] = global_grid->unit_x[1];
         grid->unit_y[0] = global_grid->unit_y[0];
@@ -1324,28 +1305,27 @@ static rd_grid_type *rd_grid_alloc_empty(rd_grid_type *global_grid,
     grid->parent_grid = NULL;
     grid->eclipse_version = 0;
 
-    /* This is the large allocation - which can potentially fail. */
-    if (!rd_grid_alloc_cells(grid, init_valid)) {
+    // This is the large allocation - which can potentially fail.
+    if (!alloc_cells(grid, init_valid)) {
         rd_grid_free(grid);
         grid = NULL;
     }
     return grid;
 }
 
-/* i, j and k must already have been validated against the grid dimensions.
-   The arithmetic is done in size_t to avoid overflowing int for grids with
-   more than INT_MAX cells. */
-static size_t rd_grid_get_global_index__(const rd_grid_type *rd_grid, size_t i,
-                                         size_t j, size_t k) {
+/** i, j and k must already have been validated against the grid dimensions.
+    The arithmetic is done in size_t to avoid overflowing int for grids with
+    more than INT_MAX cells. */
+static size_t get_global_index__(const rd_grid_type *rd_grid, size_t i,
+                                 size_t j, size_t k) {
     return i + j * rd_grid->nx + k * rd_grid->nx * rd_grid->ny;
 }
 
-static void rd_grid_set_cell_EGRID(rd_grid_type *rd_grid, size_t i, size_t j,
-                                   size_t k, double x[4][2], double y[4][2],
-                                   double z[4][2], const int *actnum,
-                                   const int *corsnum) {
+static void set_cell_EGRID(rd_grid_type *rd_grid, size_t i, size_t j, size_t k,
+                           double x[4][2], double y[4][2], double z[4][2],
+                           const int *actnum, const int *corsnum) {
 
-    const size_t global_index = rd_grid_get_global_index__(rd_grid, i, j, k);
+    const size_t global_index = get_global_index__(rd_grid, i, j, k);
     rd_cell_type &cell = rd_grid->cells.at(global_index);
 
     for (int iz = 0; iz < 2; iz++) {
@@ -1359,20 +1339,18 @@ static void rd_grid_set_cell_EGRID(rd_grid_type *rd_grid, size_t i, size_t j,
         }
     }
 
-    /*
-    If actnum == NULL that is taken to mean active.
-
-    for normal runs actnum will be 1 for active cells,
-    for dual porosity models it can also be 2 and 3.
-    */
+    // If actnum == NULL that is taken to mean active.
+    //
+    // for normal runs actnum will be 1 for active cells,
+    // for dual porosity models it can also be 2 and 3.
     if (actnum == NULL)
         cell.active = CELL_ACTIVE;
     else
         cell.active = actnum[global_index];
 
     if (corsnum != NULL) {
-        /* CORSNUM is a one based signed 32 bit field in the file format;
-           values below one mean the cell is not part of a coarse group. */
+        // CORSNUM is a one based signed 32 bit field in the file format;
+        // values below one mean the cell is not part of a coarse group.
         if (corsnum[global_index] > 0)
             cell.coarse_group = corsnum[global_index] - 1;
         else
@@ -1380,8 +1358,8 @@ static void rd_grid_set_cell_EGRID(rd_grid_type *rd_grid, size_t i, size_t j,
     }
 }
 
-static void rd_grid_set_cell_GRID(rd_grid_type *rd_grid, int coords_size,
-                                  const int *coords, const float *corners) {
+static void set_cell_GRID(rd_grid_type *rd_grid, int coords_size,
+                          const int *coords, const float *corners) {
 
     if (coords[0] < 1 || coords[1] < 1 || coords[2] < 1)
         throw std::invalid_argument(
@@ -1395,46 +1373,41 @@ static void rd_grid_set_cell_GRID(rd_grid_type *rd_grid, int coords_size,
     bool matrix_cell = true;
     int active_value = CELL_ACTIVE_MATRIX;
 
-    /*
-    This is the rather hysterical treatment of dual porosity in GRID
-    files. Cells with k >= nz consitute the fracture part of the
-    grid. For these cell the cell properties are not recalculated, but
-    the active flag is updated to include the active|inactive
-    properties of the fracture.
-    */
+    // This is the rather hysterical treatment of dual porosity in GRID
+    // files. Cells with k >= nz consitute the fracture part of the
+    // grid. For these cell the cell properties are not recalculated, but
+    // the active flag is updated to include the active|inactive
+    // properties of the fracture.
     if (k >= rd_grid->nz) {
         k -= rd_grid->nz;
         matrix_cell = false;
         active_value = CELL_ACTIVE_FRACTURE;
     }
 
-    global_index = rd_grid_get_global_index__(rd_grid, i, j, k);
+    global_index = get_global_index__(rd_grid, i, j, k);
     rd_cell_type &cell = rd_grid->cells.at(global_index);
 
-    /* the coords keyword can optionally contain 4,5 or 7 elements:
-
-        coords[0..2] = i,j,k
-        coords[3]    = global_cell number (not used here)
-        ----
-        coords[4]    = 1,0 for active/inactive cells. Does NOT differentiate between matrix and fracture cells.
-        coords[5]    = 0 for normal cells, icell of host cell for lgr cell.
-        coords[6]    = 0 for normal cells, coarsening group for coarsened cell [not treated yet].
-
-        if coords[4] is not present it is assumed that the cell is active.
-
-        Note about LGRs: The GRID file format has an additional
-        keyword called LGRILG which maps out the parent box containing
-        an LGR - this only duplicates the information which can be
-        learned from the coords[5] element, and is not used in the
-        current code.
-    */
+    // the coords keyword can optionally contain 4,5 or 7 elements:
+    //
+    // coords[0..2] = i,j,k
+    // coords[3]    = global_cell number (not used here)
+    // ----
+    // coords[4]    = 1,0 for active/inactive cells. Does NOT differentiate between matrix and fracture cells.
+    // coords[5]    = 0 for normal cells, icell of host cell for lgr cell.
+    // coords[6]    = 0 for normal cells, coarsening group for coarsened cell [not treated yet].
+    //
+    // if coords[4] is not present it is assumed that the cell is active.
+    //
+    // Note about LGRs: The GRID file format has an additional
+    // keyword called LGRILG which maps out the parent box containing
+    // an LGR - this only duplicates the information which can be
+    // learned from the coords[5] element, and is not used in the
+    // current code.
     {
-        /*
-        The RD_GRID_MAINGRID_LGR_NR != rd_grid->lgr_nr test checks if
-        this is a LGR; if this test applies we either have bug - or a
-        GRID file with LGRs and only 4/5 elements in the coords keywords.
-        In the latter case we must start using the LGRILG keyword.
-        */
+        // The RD_GRID_MAINGRID_LGR_NR != rd_grid->lgr_nr test checks if
+        // this is a LGR; if this test applies we either have bug - or a
+        // GRID file with LGRs and only 4/5 elements in the coords keywords.
+        // In the latter case we must start using the LGRILG keyword.
         if ((RD_GRID_MAINGRID_LGR_NR != rd_grid->lgr_nr) && (coords_size != 7))
             throw std::invalid_argument(
                 "Need 7 element coords keywords for LGR - or reimplement to "
@@ -1480,10 +1453,10 @@ static void rd_grid_set_cell_GRID(rd_grid_type *rd_grid, int coords_size,
     SET_CELL_FLAG((&cell), CELL_FLAG_VALID);
 }
 
-/* lgr_nr is stored as a signed 32 bit integer in the file format, but is used
-   as an index into lgr_index_map. */
-static size_t rd_grid_checked_lgr_nr(const rd::KW *kw, size_t index,
-                                     const char *kw_name) {
+/** lgr_nr is stored as a signed 32 bit integer in the file format, but is used
+    as an index into lgr_index_map. */
+static size_t checked_lgr_nr(const rd::KW *kw, size_t index,
+                             const char *kw_name) {
     const int lgr_nr = kw->at<int>(index);
     if (lgr_nr < 0)
         throw std::invalid_argument(
@@ -1491,14 +1464,13 @@ static size_t rd_grid_checked_lgr_nr(const rd::KW *kw, size_t index,
     return static_cast<size_t>(lgr_nr);
 }
 
-/**
-   The function rd_grid_set_active_index() must be called immediately
-   prior to calling this function, to ensure that
-   rd_grid->total_active is correct.
-*/
-static void rd_grid_init_index_map__(
-    rd_grid_type *rd_grid, std::vector<std::optional<size_t>> &index_map,
-    std::vector<size_t> &inv_index_map, int active_mask, int type_index) {
+/** The function set_active_index() must be called immediately
+    prior to calling this function, to ensure that
+    rd_grid->total_active is correct. */
+static void init_index_map__(rd_grid_type *rd_grid,
+                             std::vector<std::optional<size_t>> &index_map,
+                             std::vector<size_t> &inv_index_map,
+                             int active_mask, int type_index) {
     for (size_t global_index = 0; global_index < rd_grid->size;
          global_index++) {
         const rd_cell_type &cell = rd_grid->cells.at(global_index);
@@ -1514,28 +1486,26 @@ static void rd_grid_init_index_map__(
     }
 }
 
-static void rd_grid_realloc_index_map(rd_grid_type *rd_grid) {
-    /* Creating the inverse mapping for the matrix cells. */
+static void realloc_index_map(rd_grid_type *rd_grid) {
+    // Creating the inverse mapping for the matrix cells.
     rd_grid->index_map.resize(rd_grid->size);
     rd_grid->inv_index_map.resize(rd_grid->total_active);
-    rd_grid_init_index_map__(rd_grid, rd_grid->index_map,
-                             rd_grid->inv_index_map, CELL_ACTIVE_MATRIX,
-                             MATRIX_INDEX);
+    init_index_map__(rd_grid, rd_grid->index_map, rd_grid->inv_index_map,
+                     CELL_ACTIVE_MATRIX, MATRIX_INDEX);
 
-    /* Create the inverse mapping for the fractures. */
+    // Create the inverse mapping for the fractures.
     if (rd_grid->dualp_flag != FILEHEAD_SINGLE_POROSITY) {
         rd_grid->fracture_index_map.resize(rd_grid->size);
         rd_grid->inv_fracture_index_map.resize(rd_grid->total_active_fracture);
-        rd_grid_init_index_map__(rd_grid, rd_grid->fracture_index_map,
-                                 rd_grid->inv_fracture_index_map,
-                                 CELL_ACTIVE_FRACTURE, FRACTURE_INDEX);
+        init_index_map__(rd_grid, rd_grid->fracture_index_map,
+                         rd_grid->inv_fracture_index_map, CELL_ACTIVE_FRACTURE,
+                         FRACTURE_INDEX);
     }
 
-    /* Update the inverse map in the case of coarse cells. Observe that
-     in the case of coarse cells with more than one active cell in the
-     main grid, the inverse active -> global mapping will map to the
-     first active cell in the coarse cell.
-    */
+    // Update the inverse map in the case of coarse cells. Observe that
+    // in the case of coarse cells with more than one active cell in the
+    // main grid, the inverse active -> global mapping will map to the
+    // first active cell in the coarse cell.
     for (const auto &entry : rd_grid->coarse_cells) {
         rd_coarse_cell_type *coarse_cell = entry.second.get();
 
@@ -1567,18 +1537,16 @@ static void rd_grid_realloc_index_map(rd_grid_type *rd_grid) {
     }
 }
 
-/**
-  This function goes through the entire grid and sets the active_index
-  of all the cells. The functione rd_grid_realloc_index_map()
-  subsequently reads this to create and initialize the index map.
-*/
-static void rd_grid_set_active_index(rd_grid_type *rd_grid) {
+/** This function goes through the entire grid and sets the active_index
+    of all the cells. The functione realloc_index_map()
+    subsequently reads this to create and initialize the index map. */
+static void set_active_index(rd_grid_type *rd_grid) {
     size_t active_index = 0;
     size_t active_fracture_index = 0;
 
     if (!rd_grid_have_coarse_cells(rd_grid)) {
-        /* Keeping a fast path for the 99% most common case of no coarse
-       groups and single porosity. */
+        // Keeping a fast path for the 99% most common case of no coarse
+        // groups and single porosity.
         for (rd_cell_type &cell : rd_grid->cells) {
             if (cell.active & CELL_ACTIVE_MATRIX) {
                 cell.active_index[MATRIX_INDEX] = active_index;
@@ -1595,18 +1563,17 @@ static void rd_grid_set_active_index(rd_grid_type *rd_grid) {
             }
         }
     } else {
-        /* --- More involved path in the case of coarsening groups. --- */
+        // --- More involved path in the case of coarsening groups. ---
 
-        /* 1: Reset the coarse cell active_indices.
-          In the involved path rd_coarse_cell_update_index() only updates
-          the coarse cells' active_index if it is unset. */
+        // 1: Reset the coarse cell active_indices.
+        // In the involved path rd_coarse_cell_update_index() only updates
+        // the coarse cells' active_index if it is unset.
         for (const auto &entry : rd_grid->coarse_cells)
             rd_coarse_cell_reset_active_index(entry.second.get());
 
-        /* 2: Go through all the cells and set the active index. In the
-          case of coarse cells we only set the common active index of
-          the entire coarse cell.
-        */
+        // 2: Go through all the cells and set the active index. In the
+        // case of coarse cells we only set the common active index of
+        // the entire coarse cell.
         for (size_t global_index = 0; global_index < rd_grid->size;
              global_index++) {
             rd_cell_type &cell = rd_grid->cells.at(global_index);
@@ -1635,11 +1602,9 @@ static void rd_grid_set_active_index(rd_grid_type *rd_grid) {
             }
         }
 
-        /*
-        3: Go through all the coarse cells and set the active index and
-         active value of all the cells in the coarse cell to the
-         common value for the coarse cell.
-        */
+        // 3: Go through all the coarse cells and set the active index and
+        // active value of all the cells in the coarse cell to the
+        // common value for the coarse cell.
 
         for (const auto &entry : rd_grid->coarse_cells) {
             rd_coarse_cell_type *coarse_cell = entry.second.get();
@@ -1657,7 +1622,7 @@ static void rd_grid_set_active_index(rd_grid_type *rd_grid) {
                     if (cell_active_value & CELL_ACTIVE_MATRIX)
                         cell.active_index[MATRIX_INDEX] = cell_active_index;
 
-                    /* Coarse cell and dual porosity - that is probably close to zero measure. */
+                    // Coarse cell and dual porosity - that is probably close to zero measure.
                     if (cell_active_value & CELL_ACTIVE_FRACTURE) {
                         auto cell_active_fracture_index =
                             rd_coarse_cell_get_active_fracture_index(
@@ -1673,13 +1638,13 @@ static void rd_grid_set_active_index(rd_grid_type *rd_grid) {
     rd_grid->total_active_fracture = active_fracture_index;
 }
 
-static void rd_grid_update_index(rd_grid_type *rd_grid) {
-    rd_grid_set_active_index(rd_grid);
-    rd_grid_realloc_index_map(rd_grid);
+static void update_index(rd_grid_type *rd_grid) {
+    set_active_index(rd_grid);
+    realloc_index_map(rd_grid);
 }
 
-static rd_coarse_cell_type *
-rd_grid_get_or_create_coarse_cell(rd_grid_type *rd_grid, int coarse_nr) {
+static rd_coarse_cell_type *get_or_create_coarse_cell(rd_grid_type *rd_grid,
+                                                      int coarse_nr) {
     auto it = rd_grid->coarse_cells.find(coarse_nr);
     if (it == rd_grid->coarse_cells.end())
         it = rd_grid->coarse_cells.emplace(coarse_nr, rd_coarse_cell_alloc())
@@ -1688,15 +1653,14 @@ rd_grid_get_or_create_coarse_cell(rd_grid_type *rd_grid, int coarse_nr) {
     return it->second.get();
 }
 
-static void rd_grid_init_coarse_cells(rd_grid_type *rd_grid) {
+static void init_coarse_cells(rd_grid_type *rd_grid) {
     if (rd_grid->coarsening_active) {
         for (size_t global_index = 0; global_index < rd_grid->size;
              global_index++) {
             const rd_cell_type &cell = rd_grid->cells.at(global_index);
             if (cell.coarse_group) {
-                rd_coarse_cell_type *coarse_cell =
-                    rd_grid_get_or_create_coarse_cell(
-                        rd_grid, cell.coarse_group.value());
+                rd_coarse_cell_type *coarse_cell = get_or_create_coarse_cell(
+                    rd_grid, cell.coarse_group.value());
                 size_t i, j, k;
                 rd_grid_get_ijk1(rd_grid, global_index, &i, &j, &k);
                 rd_coarse_cell_update(coarse_cell, i, j, k, global_index);
@@ -1718,9 +1682,9 @@ bool rd_grid_cell_in_coarse_group1(const rd_grid_type *main_grid,
     return cell.coarse_group.has_value();
 }
 
-static void rd_grid_pillar_cross_planes(const point_type *p0, double e_x,
-                                        double e_y, double e_z, const double *z,
-                                        double *x, double *y) {
+static void pillar_cross_planes(const point_type *p0, double e_x, double e_y,
+                                double e_z, const double *z, double *x,
+                                double *y) {
     if (e_z != 0) {
         for (size_t k = 0; k < 2; k++) {
             double t = (z[k] - p0->z) / e_z;
@@ -1735,14 +1699,12 @@ static void rd_grid_pillar_cross_planes(const point_type *p0, double e_x,
     }
 }
 
-/**
-   This function must be run before the cell coordinates are
-   calculated.  This function is only called for the main grid
-   instance, and not for lgrs; the lgrs will inherit the mapaxes
-   settings from the global grid.
- */
-static void rd_grid_init_mapaxes(rd_grid_type *rd_grid, bool apply_mapaxes,
-                                 const float *mapaxes) {
+/** This function must be run before the cell coordinates are
+    calculated.  This function is only called for the main grid
+    instance, and not for lgrs; the lgrs will inherit the mapaxes
+    settings from the global grid. */
+static void init_mapaxes(rd_grid_type *rd_grid, bool apply_mapaxes,
+                         const float *mapaxes) {
     if (rd_grid->global_grid != NULL)
         throw std::logic_error(
             "GridError: Trying to grid transformation data from mapaxes for a "
@@ -1769,46 +1731,41 @@ static void rd_grid_init_mapaxes(rd_grid_type *rd_grid, bool apply_mapaxes,
         memcpy(mapaxes_copy.data(), mapaxes, 6 * sizeof(float));
         rd_grid->mapaxes = mapaxes_copy;
 
-        /*
-      If the apply_mapaxes variable is false we will not apply the
-      transformation; however we will still internalize the mapaxes
-      information, and also output that if the file is saved again.
-    */
+        // If the apply_mapaxes variable is false we will not apply the
+        // transformation; however we will still internalize the mapaxes
+        // information, and also output that if the file is saved again.
         rd_grid->use_mapaxes = apply_mapaxes;
     }
 }
 
-/**
-   this function will add a rd_grid instance as a lgr to the main
-   grid. the lgr grid as added to two different structures of the main
-   grid:
+/** this function will add a rd_grid instance as a lgr to the main
+    grid. the lgr grid as added to two different structures of the main
+    grid:
 
     1. in the main_grid->LGR_list the lgr instances are inserted in
-       order of occurence in the grid file. the following equalities
-       should apply:
+    order of occurence in the grid file. the following equalities
+    should apply:
 
-          occurence number in file == lgr_grid->grid_nr
+    occurence number in file == lgr_grid->grid_nr
 
-       This 'mostly' agrees with the GRIDHEAD(4) item, but
-       unfortunately not always. Cases have popped up where the series
-       of GRIDHEAD(4) values from lgr to lgr have holes :-(
+    This 'mostly' agrees with the GRIDHEAD(4) item, but
+    unfortunately not always. Cases have popped up where the series
+    of GRIDHEAD(4) values from lgr to lgr have holes :-(
 
-       The LGR_list owns the grid via a unique_ptr with rd_grid_free
-       as its deleter, so the grid is destroyed when the vector is
-       destroyed.
+    The LGR_list owns the grid via a unique_ptr with rd_grid_free
+    as its deleter, so the grid is destroyed when the vector is
+    destroyed.
 
     2. in the main->lgr_hash the lgr instance is installed with the
-       lgrname as key. only a reference is installed in the hash
-       table.
+    lgrname as key. only a reference is installed in the hash
+    table.
 
     observe that this is in principle somewhat different from the
     install functions below; here the lgr is added to the top level
     grid (i.e. the main grid) which has the storage responsability of
     all the lgr instances. the cell->lgr relationship is established
-    in the _install_egrid / install_grid functions further down.
-*/
-static rd_grid_type *rd_grid_add_lgr(rd_grid_type *main_grid,
-                                     rd_grid_ptr lgr_grid) {
+    in the _install_egrid / install_grid functions further down. */
+static rd_grid_type *add_lgr(rd_grid_type *main_grid, rd_grid_ptr lgr_grid) {
     size_t lgr_nr = lgr_grid->lgr_nr;
 
     // Bound check for LGR number to avoid excessive memory allocation in
@@ -1830,24 +1787,21 @@ static rd_grid_type *rd_grid_add_lgr(rd_grid_type *main_grid,
     return ptr;
 }
 
-static void rd_grid_install_lgr_common(rd_grid_type *host_grid,
-                                       rd_grid_type *lgr_grid) {
+static void install_lgr_common(rd_grid_type *host_grid,
+                               rd_grid_type *lgr_grid) {
     host_grid->children[lgr_grid->name] = lgr_grid;
     lgr_grid->parent_grid = host_grid;
 }
 
-/**
-   this function will set the lgr pointer of the relevant cells in the
-   host grid to point to the lgr_grid. observe that the rd_cell_type
-   instances do *not* own the lgr_grid - all lgr_grid instances are
-   owned by the main grid.
-*/
-static void rd_grid_install_lgr_EGRID(rd_grid_type *host_grid,
-                                      rd_grid_type *lgr_grid,
-                                      const int *hostnum) {
+/** this function will set the lgr pointer of the relevant cells in the
+    host grid to point to the lgr_grid. observe that the rd_cell_type
+    instances do *not* own the lgr_grid - all lgr_grid instances are
+    owned by the main grid. */
+static void install_lgr_EGRID(rd_grid_type *host_grid, rd_grid_type *lgr_grid,
+                              const int *hostnum) {
     for (size_t i = 0; i < lgr_grid->size; i++) {
-        /* HOSTNUM is a signed 32 bit field in the file format, and is one
-           based, so any value below one is invalid. */
+        // HOSTNUM is a signed 32 bit field in the file format, and is one
+        // based, so any value below one is invalid.
         if (hostnum[i] < 1)
             throw std::invalid_argument(fmt::format(
                 "HOSTNUM: host cell must be positive, got {}", hostnum[i]));
@@ -1858,28 +1812,24 @@ static void rd_grid_install_lgr_EGRID(rd_grid_type *host_grid,
         host_cell.lgr = lgr_grid;
         lgr_cell.host_cell = host_index;
     }
-    rd_grid_install_lgr_common(host_grid, lgr_grid);
+    install_lgr_common(host_grid, lgr_grid);
 }
 
 /** similar to rd_grid_install_lgr_egrid for grid based instances. */
-static void rd_grid_install_lgr_GRID(rd_grid_type *host_grid,
-                                     rd_grid_type *lgr_grid) {
+static void install_lgr_GRID(rd_grid_type *host_grid, rd_grid_type *lgr_grid) {
     for (const rd_cell_type &lgr_cell : lgr_grid->cells) {
         rd_cell_type &host_cell =
             host_grid->cells.at(lgr_cell.host_cell.value());
         host_cell.lgr = lgr_grid;
     }
-    rd_grid_install_lgr_common(host_grid, lgr_grid);
+    install_lgr_common(host_grid, lgr_grid);
 }
 
-/**
-   sets the name of the lgr and the name of the parent, if this is a
-   nested lgr. for normal lgr descending directly from the coarse grid
-   the parent_name is set to nullopt.
-*/
-static void rd_grid_set_lgr_name_EGRID(rd_grid_type *lgr_grid,
-                                       const rd::File *rd_file,
-                                       size_t grid_nr) {
+/** sets the name of the lgr and the name of the parent, if this is a
+    nested lgr. for normal lgr descending directly from the coarse grid
+    the parent_name is set to nullopt. */
+static void set_lgr_name_EGRID(rd_grid_type *lgr_grid, const rd::File *rd_file,
+                               size_t grid_nr) {
     rd::KW *lgrname_kw = rd_file->get_kw(LGR_KW, grid_nr - 1);
     lgr_grid->name = rd::strip_spaces(lgrname_kw->at<std::string>(0));
     if (rd_file->has_kw(LGR_PARENT_KW)) {
@@ -1893,22 +1843,18 @@ static void rd_grid_set_lgr_name_EGRID(rd_grid_type *lgr_grid,
     }
 }
 
-/**
-   sets the name of the lgr and the name of the parent, if this is a
-   nested lgr. for lgr descending directly from the parent eclipse
-   will supply 'global' (whereas for egrid it will return '' -
-   cool?). anyway global -> NULL.
-*/
-static void rd_grid_set_lgr_name_GRID(rd_grid_type *lgr_grid,
-                                      const rd::File *rd_file, size_t grid_nr) {
+/** sets the name of the lgr and the name of the parent, if this is a
+    nested lgr. for lgr descending directly from the parent eclipse
+    will supply 'global' (whereas for egrid it will return '' -
+    cool?). anyway global -> NULL. */
+static void set_lgr_name_GRID(rd_grid_type *lgr_grid, const rd::File *rd_file,
+                              size_t grid_nr) {
     rd::KW *lgr_kw = rd_file->get_kw(LGR_KW, grid_nr - 1);
     lgr_grid->name = rd::strip_spaces(lgr_kw->at<std::string>(0));
     {
-        /*
-        the lgr keyword can have one or two elements; in the case of two elements
-        the second element will be the name of the parent grid - in the case of
-        only one element the current lgr is assumed to descend from the main grid
-        */
+        // the lgr keyword can have one or two elements; in the case of two elements
+        // the second element will be the name of the parent grid - in the case of
+        // only one element the current lgr is assumed to descend from the main grid
         if (lgr_kw->size() == 2) {
             std::string parent = rd::strip_spaces(lgr_kw->at<std::string>(1));
 
@@ -1918,11 +1864,9 @@ static void rd_grid_set_lgr_name_GRID(rd_grid_type *lgr_grid,
     }
 }
 
-static void rd_grid_init_GRDECL_data_jslice(rd_grid_type *rd_grid,
-                                            const float *zcorn,
-                                            const float *coord,
-                                            const int *actnum,
-                                            const int *corsnum, size_t j) {
+static void init_GRDECL_data_jslice(rd_grid_type *rd_grid, const float *zcorn,
+                                    const float *coord, const int *actnum,
+                                    const int *corsnum, size_t j) {
     const size_t nx = rd_grid->nx;
     const size_t ny = rd_grid->ny;
     const size_t nz = rd_grid->nz;
@@ -1973,23 +1917,20 @@ static void rd_grid_init_GRDECL_data_jslice(rd_grid_type *rd_grid,
                 }
 
                 for (int ip = 0; ip < 4; ip++)
-                    rd_grid_pillar_cross_planes(&pillars[ip][0], ex[ip], ey[ip],
-                                                ez[ip], z[ip], x[ip], y[ip]);
+                    pillar_cross_planes(&pillars[ip][0], ex[ip], ey[ip], ez[ip],
+                                        z[ip], x[ip], y[ip]);
 
-                rd_grid_set_cell_EGRID(rd_grid, i, j, k, x, y, z, actnum,
-                                       corsnum);
+                set_cell_EGRID(rd_grid, i, j, k, x, y, z, actnum, corsnum);
             }
         }
     }
 }
 
-/*
-  2---3
-  |   |
-  0---1
-*/
+/** 2---3
+    |   |
+    0---1 */
 
-static const float *rd_grid_get_mapaxes_from_kw__(const rd::KW *mapaxes_kw) {
+static const float *get_mapaxes_from_kw__(const rd::KW *mapaxes_kw) {
     if (mapaxes_kw->size() != 6)
         throw std::invalid_argument(
             fmt::format("Invalid size of MAPAXES keyword = {}, expected 6",
@@ -2011,13 +1952,13 @@ static const float *rd_grid_get_mapaxes_from_kw__(const rd::KW *mapaxes_kw) {
 }
 
 static rd_grid_ptr
-rd_grid_alloc_GRDECL_kw__(rd_grid_type *global_grid, int dualp_flag,
-                          bool apply_mapaxes, const rd::KW *gridhead_kw,
-                          const rd::KW *zcorn_kw, const rd::KW *coord_kw,
-                          const rd::KW *gridunit_kw, /* Can be NULL */
-                          const rd::KW *mapaxes_kw,  /* Can be NULL */
-                          const rd::KW *corsnum_kw,  /* Can be NULL */
-                          const rd::KW *actnum_kw) { /* Can be NULL */
+alloc_GRDECL_kw__(rd_grid_type *global_grid, int dualp_flag, bool apply_mapaxes,
+                  const rd::KW *gridhead_kw, const rd::KW *zcorn_kw,
+                  const rd::KW *coord_kw,
+                  const rd::KW *gridunit_kw, /* Can be NULL */
+                  const rd::KW *mapaxes_kw,  /* Can be NULL */
+                  const rd::KW *corsnum_kw,  /* Can be NULL */
+                  const rd::KW *actnum_kw) { /* Can be NULL */
     int gtype, nx, ny, nz;
     UnitSystem unit_system = UnitSystem::METRIC;
     gtype = gridhead_kw->at<int>(GRIDHEAD_TYPE_INDEX);
@@ -2025,7 +1966,7 @@ rd_grid_alloc_GRDECL_kw__(rd_grid_type *global_grid, int dualp_flag,
     ny = gridhead_kw->at<int>(GRIDHEAD_NY_INDEX);
     nz = gridhead_kw->at<int>(GRIDHEAD_NZ_INDEX);
     const size_t lgr_nr =
-        rd_grid_checked_lgr_nr(gridhead_kw, GRIDHEAD_LGR_INDEX, GRIDHEAD_KW);
+        checked_lgr_nr(gridhead_kw, GRIDHEAD_LGR_INDEX, GRIDHEAD_KW);
 
     if (nx <= 0 || ny <= 0 || nz <= 0)
         throw std::invalid_argument(fmt::format(
@@ -2071,14 +2012,12 @@ rd_grid_alloc_GRDECL_kw__(rd_grid_type *global_grid, int dualp_flag,
         actnum = actnum_kw->get_vector<int>().data();
     }
 
-    /*
-    The code used to have this test:
-
-       if (grid_nr != gridhead_kw->at<int>(GRIDHEAD_LGR_INDEX))
-          throw std::invalid_argument("internal error in grid loader - lgr index mismatch");
-
-    But then suddenly a EGRID file where this did not apply appeared :-(
-    */
+    // The code used to have this test:
+    //
+    // if (grid_nr != gridhead_kw->at<int>(GRIDHEAD_LGR_INDEX))
+    // throw std::invalid_argument("internal error in grid loader - lgr index mismatch");
+    //
+    // But then suddenly a EGRID file where this did not apply appeared :-(
 
     if (gtype != GRIDHEAD_GRIDTYPE_CORNERPOINT)
         throw std::invalid_argument(fmt::format(
@@ -2088,7 +2027,7 @@ rd_grid_alloc_GRDECL_kw__(rd_grid_type *global_grid, int dualp_flag,
 
     const float *mapaxes = nullptr;
     if (mapaxes_kw)
-        mapaxes = rd_grid_get_mapaxes_from_kw__(mapaxes_kw);
+        mapaxes = get_mapaxes_from_kw__(mapaxes_kw);
 
     const int *corsnum = nullptr;
     if (corsnum_kw) {
@@ -2101,18 +2040,18 @@ rd_grid_alloc_GRDECL_kw__(rd_grid_type *global_grid, int dualp_flag,
     }
 
     if (gridunit_kw)
-        unit_system = rd_grid_check_unit_system(gridunit_kw);
+        unit_system = check_unit_system(gridunit_kw);
 
     const float *zcorn = zcorn_kw->get_vector<float>().data();
     const float *coord = coord_kw->get_vector<float>().data();
     auto rd_grid = rd_grid_ptr(
-        rd_grid_alloc_empty(global_grid, unit_system, dualp_flag,
-                            static_cast<size_t>(nx), static_cast<size_t>(ny),
-                            static_cast<size_t>(nz), lgr_nr, true),
+        alloc_empty(global_grid, unit_system, dualp_flag,
+                    static_cast<size_t>(nx), static_cast<size_t>(ny),
+                    static_cast<size_t>(nz), lgr_nr, true),
         &rd_grid_free);
     if (rd_grid) {
         if (mapaxes != NULL)
-            rd_grid_init_mapaxes(rd_grid.get(), apply_mapaxes, mapaxes);
+            init_mapaxes(rd_grid.get(), apply_mapaxes, mapaxes);
 
         if (corsnum != NULL)
             rd_grid->coarsening_active = true;
@@ -2121,129 +2060,120 @@ rd_grid_alloc_GRDECL_kw__(rd_grid_type *global_grid, int dualp_flag,
         int j;
 #pragma omp parallel for
         for (j = 0; j < ny; j++)
-            rd_grid_init_GRDECL_data_jslice(rd_grid.get(), zcorn, coord, actnum,
-                                            corsnum, static_cast<size_t>(j));
+            init_GRDECL_data_jslice(rd_grid.get(), zcorn, coord, actnum,
+                                    corsnum, static_cast<size_t>(j));
 
-        rd_grid_init_coarse_cells(rd_grid.get());
-        rd_grid_update_index(rd_grid.get());
-        rd_grid_taint_cells(rd_grid.get());
+        init_coarse_cells(rd_grid.get());
+        update_index(rd_grid.get());
+        taint_cells(rd_grid.get());
     }
     return rd_grid;
 }
 
-static std::unique_ptr<rd::KW>
-rd_grid_alloc_gridhead_kw(size_t nx, size_t ny, size_t nz, size_t grid_nr) {
+static std::unique_ptr<rd::KW> alloc_gridhead_kw(size_t nx, size_t ny,
+                                                 size_t nz, size_t grid_nr) {
     std::vector<int> gridhead_data(GRIDHEAD_SIZE, 0);
     gridhead_data[GRIDHEAD_TYPE_INDEX] = GRIDHEAD_GRIDTYPE_CORNERPOINT;
-    gridhead_data[GRIDHEAD_NX_INDEX] = rd_grid_checked_int(nx, "nx");
-    gridhead_data[GRIDHEAD_NY_INDEX] = rd_grid_checked_int(ny, "ny");
-    gridhead_data[GRIDHEAD_NZ_INDEX] = rd_grid_checked_int(nz, "nz");
+    gridhead_data[GRIDHEAD_NX_INDEX] = checked_int(nx, "nx");
+    gridhead_data[GRIDHEAD_NY_INDEX] = checked_int(ny, "ny");
+    gridhead_data[GRIDHEAD_NZ_INDEX] = checked_int(nz, "nz");
     gridhead_data[GRIDHEAD_NUMRES_INDEX] = 1;
-    gridhead_data[GRIDHEAD_LGR_INDEX] = rd_grid_checked_int(grid_nr, "grid_nr");
+    gridhead_data[GRIDHEAD_LGR_INDEX] = checked_int(grid_nr, "grid_nr");
     return std::make_unique<rd::KW>(GRIDHEAD_KW, std::move(gridhead_data));
 }
 
-/**
-   If you create/load rd_kw instances for the various fields, this
-   function can be used to create a GRID instance, without going
-   through a GRID/EGRID file. Does not support LGR or coarsening
-   hierarchies.
-*/
+/** If you create/load rd_kw instances for the various fields, this
+    function can be used to create a GRID instance, without going
+    through a GRID/EGRID file. Does not support LGR or coarsening
+    hierarchies. */
 rd_grid_type *
 rd_grid_alloc_GRDECL_kw(size_t nx, size_t ny, size_t nz, const rd::KW *zcorn_kw,
                         const rd::KW *coord_kw,
                         const rd::KW *actnum_kw,    /* Can be NULL */
                         const rd::KW *mapaxes_kw) { /* Can be NULL */
 
-    /* The dimensions are stored as signed 32 bit integers in GRIDHEAD */
+    // The dimensions are stored as signed 32 bit integers in GRIDHEAD
     constexpr size_t max_dim = std::numeric_limits<int>::max();
     if (nx > max_dim || ny > max_dim || nz > max_dim)
         throw std::invalid_argument(fmt::format(
             "Grid dimensions too large: nx={}, ny={}, nz={}", nx, ny, nz));
 
     bool apply_mapaxes = true;
-    auto gridhead_kw = rd_grid_alloc_gridhead_kw(nx, ny, nz, 0);
+    auto gridhead_kw = alloc_gridhead_kw(nx, ny, nz, 0);
     rd::KW *gridunit_kw = NULL;
-    return rd_grid_alloc_GRDECL_kw__(
-               NULL, FILEHEAD_SINGLE_POROSITY, apply_mapaxes, gridhead_kw.get(),
-               zcorn_kw, coord_kw, gridunit_kw, mapaxes_kw, NULL, actnum_kw)
+    return alloc_GRDECL_kw__(NULL, FILEHEAD_SINGLE_POROSITY, apply_mapaxes,
+                             gridhead_kw.get(), zcorn_kw, coord_kw, gridunit_kw,
+                             mapaxes_kw, NULL, actnum_kw)
         .release();
 }
 
-static void rd_grid_init_cell_nnc_info(rd_grid_type *rd_grid,
-                                       size_t global_index) {
+static void init_cell_nnc_info(rd_grid_type *rd_grid, size_t global_index) {
     rd_cell_type &grid_cell = rd_grid->cells.at(global_index);
 
     if (!grid_cell.nnc_info)
         grid_cell.nnc_info.reset(nnc_info_alloc(rd_grid->lgr_nr));
 }
 
-/**
-  The function rd_grid_add_self_nnc() will add a NNC connection
-  between two cells in the same grid. Observe that there are two
-  peculiarities with this implementation:
+/** The function rd_grid_add_self_nnc() will add a NNC connection
+    between two cells in the same grid. Observe that there are two
+    peculiarities with this implementation:
 
-   1. In the rd_grid structure the nnc information is distributed
-      among the cells. The main purpose of adding the nnc information
-      like this is to include the NNC information in the EGRID files
-      when writing to disk. Before being written to disk the NNC
-      information is serialized into vectors NNC1 and NNC2. It is the
-      ordering in the NNC1 and NNC2 vectors which must be correct, and
-      that is goverened by the nnc_index argument - i.e. the nnc_index
-      serves as an 'ID' for the NNC connections.
+    1. In the rd_grid structure the nnc information is distributed
+    among the cells. The main purpose of adding the nnc information
+    like this is to include the NNC information in the EGRID files
+    when writing to disk. Before being written to disk the NNC
+    information is serialized into vectors NNC1 and NNC2. It is the
+    ordering in the NNC1 and NNC2 vectors which must be correct, and
+    that is goverened by the nnc_index argument - i.e. the nnc_index
+    serves as an 'ID' for the NNC connections.
 
-      After all NCC information has been entered you should be certain
-      that all nnc_index values in the range [0,num_nnc] have been
-      set.
+    After all NCC information has been entered you should be certain
+    that all nnc_index values in the range [0,num_nnc] have been
+    set.
 
 
-   2. To get valid NNC information to load in e.g. Resinsight the
-      corresponding TRANNNC keyword must be added to the INIT file,
-      i.e. the calling scope must create a rd_kw with
-      transmissibility values in parallell with adding NNC information
-      to the grid:
+    2. To get valid NNC information to load in e.g. Resinsight the
+    corresponding TRANNNC keyword must be added to the INIT file,
+    i.e. the calling scope must create a rd_kw with
+    transmissibility values in parallell with adding NNC information
+    to the grid:
 
-         ERT::FortIO init_file("CASE.INIT", std::ios_base::out, ...
-         rd_grid_type * grid ...
-         rd::KW trannnc_kw{"TRANNNC" , num_nnc , RD_FLOAT_TYPE};
+    ERT::FortIO init_file("CASE.INIT", std::ios_base::out, ...
+    rd_grid_type * grid ...
+    rd::KW trannnc_kw{"TRANNNC" , num_nnc , RD_FLOAT_TYPE};
 
-         for (int i = 0; i < num_nnc; i++) {
-             int   g1 = ...
-             int   g2 = ..
-             float T  = ..
+    for (int i = 0; i < num_nnc; i++) {
+    int   g1 = ...
+    int   g2 = ..
+    float T  = ..
 
-             rd_grid_add_self_nnc( grid , g1 , g2 , i );
-             trannnc_kw.at<float>( i ) = T;
-         }
-         ...
-         rd_grid_fwrite_EGRID( grid , ... );
-         trannnc_kw.fwrite(init_file );
-
-*/
+    rd_grid_add_self_nnc( grid , g1 , g2 , i );
+    trannnc_kw.at<float>( i ) = T;
+    }
+    ...
+    rd_grid_fwrite_EGRID( grid , ... );
+    trannnc_kw.fwrite(init_file ); */
 void rd_grid_add_self_nnc(rd_grid_type *grid, size_t cell_index1,
                           size_t cell_index2, size_t nnc_index) {
     const rd_cell_type &grid_cell = grid->cells.at(cell_index1);
-    rd_grid_init_cell_nnc_info(grid, cell_index1);
+    init_cell_nnc_info(grid, cell_index1);
     nnc_info_add_nnc(grid_cell.nnc_info.get(), grid->lgr_nr, cell_index2,
                      nnc_index);
 }
 
-/**
-  This function populates nnc_info for cells with non neighbour
-  connections. For cells C1 and C2 the function will only add the directed link:
+/** This function populates nnc_info for cells with non neighbour
+    connections. For cells C1 and C2 the function will only add the directed link:
 
-      C1 -> C2
+    C1 -> C2
 
-  i.e. it is impossible to go from C2 and back to C1. The functions
-  will add links as:
+    i.e. it is impossible to go from C2 and back to C1. The functions
+    will add links as:
 
     NNC1 -> NNC2   For nnc between cells in the same grid.
     NNCG -> NNCL   For global -> lgr connection
-    NNA1 -> NNA2   For links between different LGRs
-*/
-static void rd_grid_init_nnc_cells(rd_grid_type *grid1, rd_grid_type *grid2,
-                                   const rd::KW *keyword1,
-                                   const rd::KW *keyword2) {
+    NNA1 -> NNA2   For links between different LGRs */
+static void init_nnc_cells(rd_grid_type *grid1, rd_grid_type *grid2,
+                           const rd::KW *keyword1, const rd::KW *keyword2) {
 
     if (keyword1->size() != keyword2->size())
         throw std::invalid_argument(fmt::format(
@@ -2265,47 +2195,41 @@ static void rd_grid_init_nnc_cells(rd_grid_type *grid1, rd_grid_type *grid2,
         size_t grid1_cell_index = static_cast<size_t>(grid1_cell_number - 1);
         size_t grid2_cell_index = static_cast<size_t>(grid2_cell_number - 1);
 
-        /*
-        In the EGRID file, grids with dual porosity are (to some
-        extent ...) modeled as two independent grids stacked on top of
-        eachother, where the fracture cells have global index in the range
-        [nx*ny*nz, 2*nx*ny*nz).
-
-        The physical connection between the matrix and the fractures in
-        cell nr c is modelled as an nnc: cell[c] -> cell[c + nx*ny*nz]. In
-        the ert ecl library we only have cells in the range [0,nx*ny*nz),
-        and fracture is a property of a cell. We therefore do not include
-        nnc connections involving fracture cells (i.e. cell_index >=
-        nx*ny*nz).
-        */
+        // In the EGRID file, grids with dual porosity are (to some
+        // extent ...) modeled as two independent grids stacked on top of
+        // eachother, where the fracture cells have global index in the range
+        // [nx*ny*nz, 2*nx*ny*nz).
+        //
+        // The physical connection between the matrix and the fractures in
+        // cell nr c is modelled as an nnc: cell[c] -> cell[c + nx*ny*nz]. In
+        // the ert ecl library we only have cells in the range [0,nx*ny*nz),
+        // and fracture is a property of a cell. We therefore do not include
+        // nnc connections involving fracture cells (i.e. cell_index >=
+        // nx*ny*nz).
         if ((FILEHEAD_SINGLE_POROSITY != grid1->dualp_flag) &&
             ((grid1_cell_index >= grid1->size) ||
              (grid2_cell_index >= grid2->size)))
             break;
 
         const rd_cell_type &grid1_cell = grid1->cells.at(grid1_cell_index);
-        rd_grid_init_cell_nnc_info(grid1, grid1_cell_index);
+        init_cell_nnc_info(grid1, grid1_cell_index);
         nnc_info_add_nnc(grid1_cell.nnc_info.get(), grid2->lgr_nr,
                          grid2_cell_index, nnc_index);
     }
 }
 
-/**
-  This function reads the non-neighbour connection data from file and initializes the grid structure with the the nnc data
-*/
-static void rd_grid_init_nnc(rd_grid_type *main_grid, rd::File *rd_file) {
+/** This function reads the non-neighbour connection data from file and initializes the grid structure with the the nnc data */
+static void init_nnc(rd_grid_type *main_grid, rd::File *rd_file) {
     size_t num_nnchead_kw = rd_file->num_named_kw(NNCHEAD_KW);
 
-    /*
-    NB: There is a bug in Eclipse version 2015.1, for MPI runs with
-        six or more processors (I think ...) the NNC datastructures
-        are in an internally inconsistent state; and will lead to a
-        failure. The issue has been fixed in version 2015.2, but
-        unfortunately it is not possible to test for micro version.
-
-        if(num_nnchead_kw > 0 && main_grid->eclipse_version == 2015)
-           return;
-    */
+    // NB: There is a bug in Eclipse version 2015.1, for MPI runs with
+    // six or more processors (I think ...) the NNC datastructures
+    // are in an internally inconsistent state; and will lead to a
+    // failure. The issue has been fixed in version 2015.2, but
+    // unfortunately it is not possible to test for micro version.
+    //
+    // if(num_nnchead_kw > 0 && main_grid->eclipse_version == 2015)
+    // return;
 
     for (size_t i = 0; i < num_nnchead_kw; i++) {
         auto lgr_view = rd_file->blockview(NNCHEAD_KW, i);
@@ -2313,7 +2237,7 @@ static void rd_grid_init_nnc(rd_grid_type *main_grid, rd::File *rd_file) {
             throw std::runtime_error("Could not find NNC section of grid file");
         rd::KW *nnchead_kw = lgr_view->get_kw(NNCHEAD_KW, 0);
         const size_t lgr_nr =
-            rd_grid_checked_lgr_nr(nnchead_kw, NNCHEAD_LGR_INDEX, NNCHEAD_KW);
+            checked_lgr_nr(nnchead_kw, NNCHEAD_LGR_INDEX, NNCHEAD_KW);
 
         if (lgr_view->has_kw(NNC1_KW)) {
             const rd::KW *nnc1 = lgr_view->get_kw(NNC1_KW, 0);
@@ -2324,7 +2248,7 @@ static void rd_grid_init_nnc(rd_grid_type *main_grid, rd::File *rd_file) {
                     (lgr_nr > 0)
                         ? rd_grid_get_lgr_from_lgr_nr(main_grid, lgr_nr)
                         : main_grid;
-                rd_grid_init_nnc_cells(grid, grid, nnc1, nnc2);
+                init_nnc_cells(grid, grid, nnc1, nnc2);
             }
         }
 
@@ -2336,27 +2260,24 @@ static void rd_grid_init_nnc(rd_grid_type *main_grid, rd::File *rd_file) {
                     (lgr_nr > 0)
                         ? rd_grid_get_lgr_from_lgr_nr(main_grid, lgr_nr)
                         : main_grid;
-                rd_grid_init_nnc_cells(main_grid, grid, nncg, nncl);
+                init_nnc_cells(main_grid, grid, nncg, nncl);
             }
         }
     }
 }
 
-/**
-  This function reads the non-neighbour connection data for
-  amalgamated LGRs (that is, non-neighbour connections between two
-  LGRs) and initializes the grid structure with the nnc data.
-*/
-static void rd_grid_init_nnc_amalgamated(rd_grid_type *main_grid,
-                                         rd::File *rd_file) {
+/** This function reads the non-neighbour connection data for
+    amalgamated LGRs (that is, non-neighbour connections between two
+    LGRs) and initializes the grid structure with the nnc data. */
+static void init_nnc_amalgamated(rd_grid_type *main_grid, rd::File *rd_file) {
     size_t num_nncheada_kw = rd_file->num_named_kw(NNCHEADA_KW);
 
     for (size_t i = 0; i < num_nncheada_kw; i++) {
         rd::KW *nncheada_kw = rd_file->get_kw(NNCHEADA_KW, i);
-        const size_t lgr_nr1 = rd_grid_checked_lgr_nr(
-            nncheada_kw, NNCHEADA_ILOC1_INDEX, NNCHEADA_KW);
-        const size_t lgr_nr2 = rd_grid_checked_lgr_nr(
-            nncheada_kw, NNCHEADA_ILOC2_INDEX, NNCHEADA_KW);
+        const size_t lgr_nr1 =
+            checked_lgr_nr(nncheada_kw, NNCHEADA_ILOC1_INDEX, NNCHEADA_KW);
+        const size_t lgr_nr2 =
+            checked_lgr_nr(nncheada_kw, NNCHEADA_ILOC2_INDEX, NNCHEADA_KW);
 
         rd_grid_type *lgr_grid1 =
             rd_grid_get_lgr_from_lgr_nr(main_grid, lgr_nr1);
@@ -2366,26 +2287,24 @@ static void rd_grid_init_nnc_amalgamated(rd_grid_type *main_grid,
         rd::KW *nna1_kw = rd_file->get_kw(NNA1_KW, i);
         rd::KW *nna2_kw = rd_file->get_kw(NNA2_KW, i);
 
-        rd_grid_init_nnc_cells(lgr_grid1, lgr_grid2, nna1_kw, nna2_kw);
+        init_nnc_cells(lgr_grid1, lgr_grid2, nna1_kw, nna2_kw);
     }
 }
 
-/**
-   Creating a grid based on a EGRID file is a three step process:
+/** Creating a grid based on a EGRID file is a three step process:
 
-   1. Load the file and extracte the keywords.
-   2. Call xx_alloc_GRDECL_kw__() to build grid based on keywords.
-   3. Call xx_alloc_GRDECL_data__() to build the grid based on keyword data.
+    1. Load the file and extracte the keywords.
+    2. Call xx_alloc_GRDECL_kw__() to build grid based on keywords.
+    3. Call xx_alloc_GRDECL_data__() to build the grid based on keyword data.
 
-   The point is that external scope can create grid based on both a
-   list of keywords, and actual data - in addition to the normal
-   loading of a full file. Currently the 'shortcuts'
-   rd_grid_alloc_grdecl_kw() and rd_grid_alloc_grdecl_data() do not
-   support LGRs.
-*/
-static rd_grid_ptr rd_grid_alloc_EGRID__(rd_grid_type *main_grid,
-                                         const rd::File *rd_file,
-                                         size_t grid_nr, bool apply_mapaxes) {
+    The point is that external scope can create grid based on both a
+    list of keywords, and actual data - in addition to the normal
+    loading of a full file. Currently the 'shortcuts'
+    rd_grid_alloc_grdecl_kw() and rd_grid_alloc_grdecl_data() do not
+    support LGRs. */
+static rd_grid_ptr alloc_EGRID__(rd_grid_type *main_grid,
+                                 const rd::File *rd_file, size_t grid_nr,
+                                 bool apply_mapaxes) {
     rd::KW *gridhead_kw = rd_file->get_kw(GRIDHEAD_KW, grid_nr);
     rd::KW *zcorn_kw = rd_file->get_kw(ZCORN_KW, grid_nr);
     rd::KW *coord_kw = rd_file->get_kw(COORD_KW, grid_nr);
@@ -2408,7 +2327,7 @@ static rd_grid_ptr rd_grid_alloc_EGRID__(rd_grid_type *main_grid,
         actnum_kw = rd_file->get_kw(ACTNUM_KW, grid_nr);
 
     if (grid_nr == 0) {
-        /* MAPAXES and COARSENING only apply to the global grid. */
+        // MAPAXES and COARSENING only apply to the global grid.
         if (rd_file->has_kw(MAPAXES_KW))
             mapaxes_kw = rd_file->get_kw(MAPAXES_KW, 0);
 
@@ -2420,19 +2339,19 @@ static rd_grid_ptr rd_grid_alloc_EGRID__(rd_grid_type *main_grid,
     }
 
     {
-        auto rd_grid = rd_grid_alloc_GRDECL_kw__(
+        auto rd_grid = alloc_GRDECL_kw__(
             main_grid, dualp_flag, apply_mapaxes, gridhead_kw, zcorn_kw,
             coord_kw, gridunit_kw, mapaxes_kw, corsnum_kw, actnum_kw);
 
         if (RD_GRID_MAINGRID_LGR_NR != grid_nr) // grid_nr > 0
-            rd_grid_set_lgr_name_EGRID(rd_grid.get(), rd_file, grid_nr);
+            set_lgr_name_EGRID(rd_grid.get(), rd_file, grid_nr);
         rd_grid->eclipse_version = eclipse_version;
         return rd_grid;
     }
 }
 
-static rd_grid_ptr rd_grid_alloc_EGRID_all_grids(const char *grid_file,
-                                                 bool apply_mapaxes) {
+static rd_grid_ptr alloc_EGRID_all_grids(const char *grid_file,
+                                         bool apply_mapaxes) {
     FileType file_type;
     file_type = rd_get_file_type(grid_file, NULL, NULL);
     if (file_type != FileType::EGRID)
@@ -2443,15 +2362,14 @@ static rd_grid_ptr rd_grid_alloc_EGRID_all_grids(const char *grid_file,
         if (rd_file) {
             size_t num_grid = rd_file->num_named_kw(GRIDHEAD_KW);
             auto main_grid =
-                rd_grid_alloc_EGRID__(nullptr, rd_file.get(), 0, apply_mapaxes);
+                alloc_EGRID__(nullptr, rd_file.get(), 0, apply_mapaxes);
 
             for (size_t grid_nr = 1; grid_nr < num_grid; grid_nr++) {
                 // The apply_mapaxes argument is ignored for LGR -
                 //   it inherits from parent anyway.
-                auto lgr_grid = rd_grid_alloc_EGRID__(
-                    main_grid.get(), rd_file.get(), grid_nr, false);
-                auto *lgr =
-                    rd_grid_add_lgr(main_grid.get(), std::move(lgr_grid));
+                auto lgr_grid = alloc_EGRID__(main_grid.get(), rd_file.get(),
+                                              grid_nr, false);
+                auto *lgr = add_lgr(main_grid.get(), std::move(lgr_grid));
                 {
                     rd_grid_type *host_grid;
                     rd::KW *hostnum_kw =
@@ -2467,13 +2385,13 @@ static rd_grid_ptr rd_grid_alloc_EGRID_all_grids(const char *grid_file,
                         host_grid = rd_grid_get_lgr(main_grid.get(),
                                                     lgr->parent_name->c_str());
 
-                    rd_grid_install_lgr_EGRID(
-                        host_grid, lgr, hostnum_kw->get_vector<int>().data());
+                    install_lgr_EGRID(host_grid, lgr,
+                                      hostnum_kw->get_vector<int>().data());
                 }
             }
             main_grid->name = grid_file;
-            rd_grid_init_nnc(main_grid.get(), rd_file.get());
-            rd_grid_init_nnc_amalgamated(main_grid.get(), rd_file.get());
+            init_nnc(main_grid.get(), rd_file.get());
+            init_nnc_amalgamated(main_grid.get(), rd_file.get());
             return main_grid;
         } else
             throw std::runtime_error(
@@ -2481,40 +2399,38 @@ static rd_grid_ptr rd_grid_alloc_EGRID_all_grids(const char *grid_file,
     }
 }
 
-static rd_grid_ptr rd_grid_alloc_EGRID(const char *grid_file,
-                                       bool apply_mapaxes) {
-    return rd_grid_alloc_EGRID_all_grids(grid_file, apply_mapaxes);
+static rd_grid_ptr alloc_EGRID(const char *grid_file, bool apply_mapaxes) {
+    return alloc_EGRID_all_grids(grid_file, apply_mapaxes);
 }
 
-static rd_grid_ptr
-rd_grid_alloc_GRID_data__(rd_grid_type *global_grid, size_t num_coords,
-                          UnitSystem unit_system, int dualp_flag,
-                          bool apply_mapaxes, size_t nx, size_t ny, size_t nz,
-                          size_t grid_nr, int coords_size, const int **coords,
-                          const float **corners, const float *mapaxes) {
+static rd_grid_ptr alloc_GRID_data__(rd_grid_type *global_grid,
+                                     size_t num_coords, UnitSystem unit_system,
+                                     int dualp_flag, bool apply_mapaxes,
+                                     size_t nx, size_t ny, size_t nz,
+                                     size_t grid_nr, int coords_size,
+                                     const int **coords, const float **corners,
+                                     const float *mapaxes) {
     if (dualp_flag != FILEHEAD_SINGLE_POROSITY)
         nz = nz / 2;
 
-    auto grid =
-        rd_grid_ptr(rd_grid_alloc_empty(global_grid, unit_system, dualp_flag,
+    auto grid = rd_grid_ptr(alloc_empty(global_grid, unit_system, dualp_flag,
                                         nx, ny, nz, grid_nr, false),
-                    &rd_grid_free);
+                            &rd_grid_free);
     if (grid) {
         if (mapaxes != NULL)
-            rd_grid_init_mapaxes(grid.get(), apply_mapaxes, mapaxes);
+            init_mapaxes(grid.get(), apply_mapaxes, mapaxes);
 
         for (size_t i = 0; i < num_coords; i++)
-            rd_grid_set_cell_GRID(grid.get(), coords_size, coords[i],
-                                  corners[i]);
+            set_cell_GRID(grid.get(), coords_size, coords[i], corners[i]);
 
-        rd_grid_init_coarse_cells(grid.get());
-        rd_grid_update_index(grid.get());
-        rd_grid_taint_cells(grid.get());
+        init_coarse_cells(grid.get());
+        update_index(grid.get());
+        taint_cells(grid.get());
     }
     return grid;
 }
 
-static int rd_grid_dual_porosity_GRID_check(rd::File *rd_file) {
+static int dual_porosity_GRID_check(rd::File *rd_file) {
     rd::KW *dimens_kw = rd_file->get_kw(DIMENS_KW, 0);
     int nx = dimens_kw->at<int>(DIMENS_NX_INDEX);
     int ny = dimens_kw->at<int>(DIMENS_NY_INDEX);
@@ -2562,10 +2478,10 @@ static int rd_grid_dual_porosity_GRID_check(rd::File *rd_file) {
     }
 }
 
-static rd_grid_ptr rd_grid_alloc_GRID__(rd_grid_type *global_grid,
-                                        const rd::File *rd_file,
-                                        size_t cell_offset, size_t grid_nr,
-                                        int dualp_flag, bool apply_mapaxes) {
+static rd_grid_ptr alloc_GRID__(rd_grid_type *global_grid,
+                                const rd::File *rd_file, size_t cell_offset,
+                                size_t grid_nr, int dualp_flag,
+                                bool apply_mapaxes) {
     int nx, ny, nz;
     const float *mapaxes_data = NULL;
     UnitSystem unit_system = UnitSystem::METRIC;
@@ -2587,54 +2503,51 @@ static rd_grid_ptr rd_grid_alloc_GRID__(rd_grid_type *global_grid,
     {
         if ((grid_nr == 0) && (rd_file->has_kw(MAPAXES_KW))) {
             const rd::KW *mapaxes_kw = rd_file->get_kw(MAPAXES_KW, 0);
-            mapaxes_data = rd_grid_get_mapaxes_from_kw__(mapaxes_kw);
+            mapaxes_data = get_mapaxes_from_kw__(mapaxes_kw);
         }
     }
 
     if ((grid_nr == 0) && (rd_file->has_kw(GRIDUNIT_KW)))
-        unit_system =
-            rd_grid_check_unit_system(rd_file->get_kw(GRIDUNIT_KW, 0));
+        unit_system = check_unit_system(rd_file->get_kw(GRIDUNIT_KW, 0));
 
-    /*
-    The number of COORDS/CORNERS blocks depends on the GRIDFILE option
-    used in the ECLIPSE datafile when asking ECLIPSE to save a file in
-    GRID format. If the GRIDFILE option is set to 1; only active
-    cells are stored. In that case:
-
-      1. We have absolutely no real-world coordinate information about
-         the inactive cells.
-
-      2. The GRID file only contains the global information, and can
-         not contain LGR information.
-
-    If the GRIDFILE option is set to 2 ECLIPSE will save coordinate
-    information for all the cells in the grid, and also lgrs. To
-    determine how many coords keywords we should read we use the
-    following heuristics:
-
-       1. If global_grid != NULL : this is an lgr, and num_coords =
-          nx*ny*nz;
-
-       2. If global_grid == NULL : this is the global grid. We check
-          how many COORDS keywords there are in the file:
-
-           a) If there are >= nx*ny*nz keywords we set num_coords ==
-              nx*ny*nz.
-
-           b) If there are < nx*ny*nz keywords we set num_coords ==
-              #COORDS keywords in the file.
-
-    Possible LGR cells will follow *AFTER* the first nx*ny*nz cells;
-    the loop stops at nx*ny*nz. Additionally the LGR cells should be
-    discarded (by checking coords[5]) in the rd_grid_set_cell_GRID()
-    function.
-    */
+    // The number of COORDS/CORNERS blocks depends on the GRIDFILE option
+    // used in the ECLIPSE datafile when asking ECLIPSE to save a file in
+    // GRID format. If the GRIDFILE option is set to 1; only active
+    // cells are stored. In that case:
+    //
+    // 1. We have absolutely no real-world coordinate information about
+    // the inactive cells.
+    //
+    // 2. The GRID file only contains the global information, and can
+    // not contain LGR information.
+    //
+    // If the GRIDFILE option is set to 2 ECLIPSE will save coordinate
+    // information for all the cells in the grid, and also lgrs. To
+    // determine how many coords keywords we should read we use the
+    // following heuristics:
+    //
+    // 1. If global_grid != NULL : this is an lgr, and num_coords =
+    // nx*ny*nz;
+    //
+    // 2. If global_grid == NULL : this is the global grid. We check
+    // how many COORDS keywords there are in the file:
+    //
+    // a) If there are >= nx*ny*nz keywords we set num_coords ==
+    // nx*ny*nz.
+    //
+    // b) If there are < nx*ny*nz keywords we set num_coords ==
+    // #COORDS keywords in the file.
+    //
+    // Possible LGR cells will follow *AFTER* the first nx*ny*nz cells;
+    // the loop stops at nx*ny*nz. Additionally the LGR cells should be
+    // discarded (by checking coords[5]) in the set_cell_GRID()
+    // function.
 
     size_t num_cells = static_cast<size_t>(nx) * static_cast<size_t>(ny) *
                        static_cast<size_t>(nz);
     size_t num_coords = num_cells;
     if (global_grid == NULL) {
-        /* This is the main grid - can be both nactive or nx*ny*nz coord elements. */
+        // This is the main grid - can be both nactive or nx*ny*nz coord elements.
         size_t num_coords_kw = rd_file->num_named_kw(COORDS_KW);
         if (num_coords_kw < num_cells)
             num_coords = num_coords_kw;
@@ -2674,19 +2587,18 @@ static rd_grid_ptr rd_grid_alloc_GRID__(rd_grid_type *global_grid,
         coords_size = rd::kw_get_size(coords_kw);
     }
     // Create the grid:
-    auto grid = rd_grid_alloc_GRID_data__(
+    auto grid = alloc_GRID_data__(
         global_grid, num_coords, unit_system, dualp_flag, apply_mapaxes,
         static_cast<size_t>(nx), static_cast<size_t>(ny),
         static_cast<size_t>(nz), grid_nr, coords_size, coords.data(),
         corners.data(), mapaxes_data);
 
     if (grid_nr > 0)
-        rd_grid_set_lgr_name_GRID(grid.get(), rd_file, grid_nr);
+        set_lgr_name_GRID(grid.get(), rd_file, grid_nr);
     return grid;
 }
 
-static rd_grid_ptr rd_grid_alloc_GRID(const char *grid_file,
-                                      bool apply_mapaxes) {
+static rd_grid_ptr alloc_GRID(const char *grid_file, bool apply_mapaxes) {
 
     FileType file_type;
     file_type = rd_get_file_type(grid_file, NULL, NULL);
@@ -2699,25 +2611,24 @@ static rd_grid_ptr rd_grid_alloc_GRID(const char *grid_file,
     size_t num_grid = rd_file->num_named_kw(DIMENS_KW);
     int dualp_flag;
 
-    dualp_flag = rd_grid_dual_porosity_GRID_check(rd_file.get());
+    dualp_flag = dual_porosity_GRID_check(rd_file.get());
 
-    /* For dual porosity GRID files every grid stores twice as many
-       COORDS/CORNERS keywords as the global size (the first half
-       holds the matrix cells and the second half the fracture cells), so
-       the offset into the keyword list must advance by that amount. */
+    // For dual porosity GRID files every grid stores twice as many
+    // COORDS/CORNERS keywords as the global size (the first half
+    // holds the matrix cells and the second half the fracture cells), so
+    // the offset into the keyword list must advance by that amount.
     size_t cell_stride = (dualp_flag != FILEHEAD_SINGLE_POROSITY) ? 2 : 1;
 
-    auto main_grid = rd_grid_alloc_GRID__(NULL, rd_file.get(), cell_offset, 0,
-                                          dualp_flag, apply_mapaxes);
+    auto main_grid = alloc_GRID__(NULL, rd_file.get(), cell_offset, 0,
+                                  dualp_flag, apply_mapaxes);
     size_t global_size = main_grid->size;
     cell_offset += global_size * cell_stride;
 
     for (size_t grid_nr = 1; grid_nr < num_grid; grid_nr++) {
-        auto lgr_grid =
-            rd_grid_alloc_GRID__(main_grid.get(), rd_file.get(), cell_offset,
-                                 grid_nr, dualp_flag, false);
+        auto lgr_grid = alloc_GRID__(main_grid.get(), rd_file.get(),
+                                     cell_offset, grid_nr, dualp_flag, false);
         cell_offset += lgr_grid->size * cell_stride;
-        auto *lgr = rd_grid_add_lgr(main_grid.get(), std::move(lgr_grid));
+        auto *lgr = add_lgr(main_grid.get(), std::move(lgr_grid));
         {
             rd_grid_type *host_grid;
 
@@ -2727,33 +2638,29 @@ static rd_grid_ptr rd_grid_alloc_GRID(const char *grid_file,
                 host_grid =
                     rd_grid_get_lgr(main_grid.get(), lgr->parent_name->c_str());
 
-            rd_grid_install_lgr_GRID(host_grid, lgr);
+            install_lgr_GRID(host_grid, lgr);
         }
     }
     main_grid->name = grid_file;
     return main_grid;
 }
 
-/**
-   This function will allocate a new regular grid with dimensions nx x
-   ny x nz. The cells in the grid are spanned by the the three unit
-   vectors ivec, jvec and kvec.
+/** This function will allocate a new regular grid with dimensions nx x
+    ny x nz. The cells in the grid are spanned by the the three unit
+    vectors ivec, jvec and kvec.
 
-   The actnum argument should be a pointer to an integer array of
-   length nx*ny*nz where actnum[i + j*nx + k*nx*ny] == 1 for active
-   cells and 0 for inactive cells. The actnum array can be NULL, in
-   which case all cells will be active.
-*/
-static rd_grid_type *rd_grid_alloc_regular(size_t nx, size_t ny, size_t nz,
-                                           const double *ivec,
-                                           const double *jvec,
-                                           const double *kvec,
-                                           const int *actnum) {
+    The actnum argument should be a pointer to an integer array of
+    length nx*ny*nz where actnum[i + j*nx + k*nx*ny] == 1 for active
+    cells and 0 for inactive cells. The actnum array can be NULL, in
+    which case all cells will be active. */
+static rd_grid_type *alloc_regular(size_t nx, size_t ny, size_t nz,
+                                   const double *ivec, const double *jvec,
+                                   const double *kvec, const int *actnum) {
     UnitSystem unit_system = UnitSystem::METRIC;
-    auto grid = rd_grid_ptr(rd_grid_alloc_empty(NULL, unit_system,
-                                                FILEHEAD_SINGLE_POROSITY, nx,
-                                                ny, nz, 0, true),
-                            &rd_grid_free);
+    auto grid =
+        rd_grid_ptr(alloc_empty(NULL, unit_system, FILEHEAD_SINGLE_POROSITY, nx,
+                                ny, nz, 0, true),
+                    &rd_grid_free);
     if (grid) {
         const double grid_offset[3] = {0, 0, 0};
 
@@ -2761,7 +2668,7 @@ static rd_grid_type *rd_grid_alloc_regular(size_t nx, size_t ny, size_t nz,
             for (size_t j = 0; j < grid->ny; j++) {
                 for (size_t i = 0; i < grid->nx; i++) {
                     size_t global_index =
-                        rd_grid_get_global_index__(grid.get(), i, j, k);
+                        get_global_index__(grid.get(), i, j, k);
                     const double di = static_cast<double>(i);
                     const double dj = static_cast<double>(j);
                     const double dk = static_cast<double>(k);
@@ -2778,22 +2685,20 @@ static rd_grid_type *rd_grid_alloc_regular(size_t nx, size_t ny, size_t nz,
                 }
             }
         }
-        rd_grid_update_index(grid.get());
+        update_index(grid.get());
     }
 
     return grid.release();
 }
 
-/**
-   This function will allocate a new rectangular grid with dimensions
-   nx x ny x nz. The cells in the grid are rectangular with dimensions
-   dx x dy x dz.
+/** This function will allocate a new rectangular grid with dimensions
+    nx x ny x nz. The cells in the grid are rectangular with dimensions
+    dx x dy x dz.
 
-   The actnum argument should be a pointer to an integer array of
-   length nx*ny*nz where actnum[i + j*nx + k*nx*ny] == 1 for active
-   cells and 0 for inactive cells. The actnum array can be NULL, in
-   which case all cells will be active.
-*/
+    The actnum argument should be a pointer to an integer array of
+    length nx*ny*nz where actnum[i + j*nx + k*nx*ny] == 1 for active
+    cells and 0 for inactive cells. The actnum array can be NULL, in
+    which case all cells will be active. */
 rd_grid_type *rd_grid_alloc_rectangular(size_t nx, size_t ny, size_t nz,
                                         double dx, double dy, double dz,
                                         const int *actnum) {
@@ -2801,28 +2706,26 @@ rd_grid_type *rd_grid_alloc_rectangular(size_t nx, size_t ny, size_t nz,
     const double jvec[3] = {0, dy, 0};
     const double kvec[3] = {0, 0, dz};
 
-    return rd_grid_alloc_regular(nx, ny, nz, ivec, jvec, kvec, actnum);
+    return alloc_regular(nx, ny, nz, ivec, jvec, kvec, actnum);
 }
 
-/**
-   This function will allocate a rd_grid instance. As input it takes
-   a filename, which can be both a GRID file and an EGRID file (both
-   formatted and unformatted).
+/** This function will allocate a rd_grid instance. As input it takes
+    a filename, which can be both a GRID file and an EGRID file (both
+    formatted and unformatted).
 
-   When allocating based on an EGRID file the COORDS, ZCORN and ACTNUM
-   keywords are extracted, and the rd_grid_alloc_GRDECL() function is
-   called with these keywords. This function can be called directly
-   with these keywords.
-*/
-static rd_grid_ptr rd_grid_alloc__(const char *grid_file, bool apply_mapaxes) {
+    When allocating based on an EGRID file the COORDS, ZCORN and ACTNUM
+    keywords are extracted, and the rd_grid_alloc_GRDECL() function is
+    called with these keywords. This function can be called directly
+    with these keywords. */
+static rd_grid_ptr alloc__(const char *grid_file, bool apply_mapaxes) {
     FileType file_type;
     rd_grid_ptr rd_grid{nullptr, &rd_grid_free};
 
     file_type = rd_get_file_type(grid_file, NULL, NULL);
     if (file_type == FileType::GRID)
-        rd_grid = rd_grid_alloc_GRID(grid_file, apply_mapaxes);
+        rd_grid = alloc_GRID(grid_file, apply_mapaxes);
     else if (file_type == FileType::EGRID)
-        rd_grid = rd_grid_alloc_EGRID(grid_file, apply_mapaxes);
+        rd_grid = alloc_EGRID(grid_file, apply_mapaxes);
     else
         throw std::invalid_argument(fmt::format(
             "Must have .GRID or .EGRID file - {} not recognized", grid_file));
@@ -2832,34 +2735,31 @@ static rd_grid_ptr rd_grid_alloc__(const char *grid_file, bool apply_mapaxes) {
 
 rd_grid_type *rd_grid_alloc(const char *grid_file) {
     bool apply_mapaxes = true;
-    return rd_grid_alloc__(grid_file, apply_mapaxes).release();
+    return alloc__(grid_file, apply_mapaxes).release();
 }
 
-/**
-   Will load the grid corresponding to the input @input_case;
-   depending on the value of @input_case many different paths will be
-   tried:
+/** Will load the grid corresponding to the input @input_case;
+    depending on the value of @input_case many different paths will be
+    tried:
 
-   1 case_input - an existing GRID/EGRID file: Just load the file -
-     with no further ado.
+    1 case_input - an existing GRID/EGRID file: Just load the file -
+    with no further ado.
 
-   2 case_input - an existing file which is not a grid file;
-     if it has definite formatted/unformatted status look only for
-     those GRID/EGRID with the same formatted/unformatted status.
+    2 case_input - an existing file which is not a grid file;
+    if it has definite formatted/unformatted status look only for
+    those GRID/EGRID with the same formatted/unformatted status.
 
-   3 case_input is only a basename, look for
-     formatted/unformatted files with the correct basename.
+    3 case_input is only a basename, look for
+    formatted/unformatted files with the correct basename.
 
 
-   For cases 2 & 3 the function will look for files in the following order:
+    For cases 2 & 3 the function will look for files in the following order:
 
-      BASE.EGRID   BASE.GRID   BASE.FEGRID   BASE.FGRID
+    BASE.EGRID   BASE.GRID   BASE.FEGRID   BASE.FGRID
 
-   and stop with the first success. Will return NULL if no GRID/EGRID
-   files can be found.
-*/
-static std::optional<std::string>
-rd_grid_alloc_case_filename(const char *case_input) {
+    and stop with the first success. Will return NULL if no GRID/EGRID
+    files can be found. */
+static std::optional<std::string> alloc_case_filename(const char *case_input) {
     FileType file_type;
     bool fmt_file;
     file_type = rd_get_file_type(case_input, &fmt_file, NULL);
@@ -2888,7 +2788,7 @@ rd_grid_alloc_case_filename(const char *case_input) {
                 grid_file = FEGRID.string();
             else if (rd::try_exists(FGRID))
                 grid_file = FGRID.string();
-            /* else: could not find a GRID/EGRID. */
+            // else: could not find a GRID/EGRID.
         } else { /* Case 2 - we know the formatted / unformatted status. */
             fs::path EGRID = rd::filename(case_path, FileType::EGRID, fmt_file);
             fs::path GRID = rd::filename(case_path, FileType::GRID, fmt_file);
@@ -2904,16 +2804,15 @@ rd_grid_alloc_case_filename(const char *case_input) {
 
 rd_grid_type *rd_grid_load_case(const char *case_input, bool apply_mapaxes) {
     rd_grid_type *rd_grid = NULL;
-    auto grid_file = rd_grid_alloc_case_filename(case_input);
+    auto grid_file = alloc_case_filename(case_input);
     if (grid_file.has_value() && util_file_exists(grid_file.value().c_str())) {
-        rd_grid =
-            rd_grid_alloc__(grid_file.value().c_str(), apply_mapaxes).release();
+        rd_grid = alloc__(grid_file.value().c_str(), apply_mapaxes).release();
     }
     return rd_grid;
 }
 
-static bool rd_grid_compare_coarse_cells(const rd_grid_type *g1,
-                                         const rd_grid_type *g2, bool verbose) {
+static bool compare_coarse_cells(const rd_grid_type *g1, const rd_grid_type *g2,
+                                 bool verbose) {
     if (g1->coarse_cells.size() != g2->coarse_cells.size())
         return false;
 
@@ -2930,8 +2829,8 @@ static bool rd_grid_compare_coarse_cells(const rd_grid_type *g1,
     return equal;
 }
 
-static bool rd_grid_compare_cells(rd_grid_type *g1, rd_grid_type *g2,
-                                  bool include_nnc, bool verbose) {
+static bool compare_cells(rd_grid_type *g1, rd_grid_type *g2, bool include_nnc,
+                          bool verbose) {
     bool equal = true;
     for (size_t g = 0; g < g1->size; g++) {
         bool this_equal = true;
@@ -2965,8 +2864,8 @@ static bool rd_grid_compare_cells(rd_grid_type *g1, rd_grid_type *g2,
     return equal;
 }
 
-static bool rd_grid_compare_index(const rd_grid_type *g1,
-                                  const rd_grid_type *g2, bool verbose) {
+static bool compare_index(const rd_grid_type *g1, const rd_grid_type *g2,
+                          bool verbose) {
     bool equal = true;
 
     if (g1->total_active != g2->total_active) {
@@ -3020,8 +2919,8 @@ static bool rd_grid_compare_index(const rd_grid_type *g1,
     return equal;
 }
 
-static bool rd_grid_compare_mapaxes(const rd_grid_type *g1,
-                                    const rd_grid_type *g2, bool verbose) {
+static bool compare_mapaxes(const rd_grid_type *g1, const rd_grid_type *g2,
+                            bool verbose) {
     bool equal = true;
     if (g1->use_mapaxes == g2->use_mapaxes) {
         if (g1->mapaxes != g2->mapaxes)
@@ -3035,12 +2934,10 @@ static bool rd_grid_compare_mapaxes(const rd_grid_type *g1,
     return equal;
 }
 
-/**
-   Return true if grids g1 and g2 are equal, and false otherwise. To
-   return true all cells must be identical.
-*/
-static bool rd_grid_compare__(rd_grid_type *g1, rd_grid_type *g2,
-                              bool include_nnc, bool verbose) {
+/** Return true if grids g1 and g2 are equal, and false otherwise. To
+    return true all cells must be identical. */
+static bool compare__(rd_grid_type *g1, rd_grid_type *g2, bool include_nnc,
+                      bool verbose) {
 
     bool equal = true;
     if (g1->size != g2->size)
@@ -3056,9 +2953,7 @@ static bool rd_grid_compare__(rd_grid_type *g1, rd_grid_type *g2,
         }
     }
 
-    /*
-    When .GRID files are involved this is hardwired to FILEHEAD_SINGLE_POROSITY.
-    */
+    // When .GRID files are involved this is hardwired to FILEHEAD_SINGLE_POROSITY.
     if (g1->dualp_flag != g2->dualp_flag) {
         equal = false;
         if (verbose)
@@ -3067,23 +2962,23 @@ static bool rd_grid_compare__(rd_grid_type *g1, rd_grid_type *g2,
     }
 
     if (equal)
-        equal = rd_grid_compare_cells(g1, g2, include_nnc, verbose);
+        equal = compare_cells(g1, g2, include_nnc, verbose);
 
     if (equal)
-        equal = rd_grid_compare_index(g1, g2, true /*verbose*/);
+        equal = compare_index(g1, g2, true /*verbose*/);
 
     if (equal)
-        equal = rd_grid_compare_coarse_cells(g1, g2, verbose);
+        equal = compare_coarse_cells(g1, g2, verbose);
 
     if (equal)
-        equal = rd_grid_compare_mapaxes(g1, g2, verbose);
+        equal = compare_mapaxes(g1, g2, verbose);
 
     return equal;
 }
 
 bool rd_grid_compare(rd_grid_type *g1, rd_grid_type *g2, bool include_lgr,
                      bool include_nnc, bool verbose) {
-    bool equal = rd_grid_compare__(g1, g2, include_nnc, verbose);
+    bool equal = compare__(g1, g2, include_nnc, verbose);
 
     if (equal && include_lgr) {
         if (g1->LGR_list.size() == g2->LGR_list.size()) {
@@ -3092,8 +2987,7 @@ bool rd_grid_compare(rd_grid_type *g1, rd_grid_type *g2, bool include_lgr,
                 auto &lgr2 = g2->LGR_list.at(grid_nr);
 
                 printf("Comparing lgr grid:%zu \n", grid_nr);
-                equal = rd_grid_compare__(lgr1.get(), lgr2.get(), include_nnc,
-                                          verbose);
+                equal = compare__(lgr1.get(), lgr2.get(), include_nnc, verbose);
                 if (!equal)
                     break;
             }
@@ -3109,12 +3003,9 @@ typedef enum {
     BELONGS_TO_OTHER
 } face_status_enum;
 
-/**
-    Returns whether the given point is contained within the minimal cube
-    encapsulating the cell that has all faces parallel to a coordinate plane.
-*/
-static bool rd_grid_cube_contains(const rd_cell_type &cell,
-                                  const point_type *p) {
+/** Returns whether the given point is contained within the minimal cube
+    encapsulating the cell that has all faces parallel to a coordinate plane. */
+static bool cube_contains(const rd_cell_type &cell, const point_type *p) {
     if (p->z < rd_cell_min_z(cell))
         return false;
 
@@ -3136,11 +3027,9 @@ static bool rd_grid_cube_contains(const rd_cell_type &cell,
     return true;
 }
 
-/**
-   Returns true if and only if p is on plane "plane" of cell when decomposed by "method".
-*/
-static bool rd_grid_on_plane(const rd_cell_type &cell, const int method,
-                             const int plane, const point_type *p) {
+/** Returns true if and only if p is on plane "plane" of cell when decomposed by "method". */
+static bool on_plane(const rd_cell_type &cell, const int method,
+                     const int plane, const point_type *p) {
     const point_type *p0 =
         &cell.corner_list[tetrahedron_permutations[method][plane][0]];
     const point_type *p1 =
@@ -3150,36 +3039,32 @@ static bool rd_grid_on_plane(const rd_cell_type &cell, const int method,
     return triangle_contains3d(p0, p1, p2, p);
 }
 
-/**
-   Returns true if and only if p is on one of the cells faces and
-   "belongs" to this cell. This is done such that every point is contained in at most
-   one point.
+/** Returns true if and only if p is on one of the cells faces and
+    "belongs" to this cell. This is done such that every point is contained in at most
+    one point.
 
-   Known caveats when using this function:
-     - if a point is on the surface of a/many cells, but for all of these cells
-       the point is contained on two opposite sides of the cell. Imagine a cake
-       being cut as a cake should be cut. To which of the slices does the center
-       point of the cake belong? This is a somewhat obscure situation and it is
-       not possible to circumvent by only considering the grid cell by cell.
+    Known caveats when using this function:
+    - if a point is on the surface of a/many cells, but for all of these cells
+    the point is contained on two opposite sides of the cell. Imagine a cake
+    being cut as a cake should be cut. To which of the slices does the center
+    point of the cake belong? This is a somewhat obscure situation and it is
+    not possible to circumvent by only considering the grid cell by cell.
     - if there is a fault and this cell is on the border of the grid.
     - if a cells projection to the xy-plane is concave, this method might give
-      false positives.
+    false positives.
 
-   Note: The correctness of this function relies *HEAVILY* on the permutation of the
-   tetrahedrons in the decompositions.
-*/
-static face_status_enum rd_grid_on_cell_face(const rd_cell_type &cell,
-                                             const int method,
-                                             const point_type *p,
-                                             const bool max_i, const bool max_j,
-                                             const bool max_k) {
+    Note: The correctness of this function relies *HEAVILY* on the permutation of the
+    tetrahedrons in the decompositions. */
+static face_status_enum on_cell_face(const rd_cell_type &cell, const int method,
+                                     const point_type *p, const bool max_i,
+                                     const bool max_j, const bool max_k) {
 
     int k_minus = 0, j_pluss = 1, i_minus = 2, i_pluss = 3, j_minus = 4,
         k_pluss = 5;
     bool on[6];
     for (int i = 0; i < 6; ++i) {
-        on[i] = (rd_grid_on_plane(cell, method, 2 * i, p) ||
-                 rd_grid_on_plane(cell, method, 2 * i + 1, p));
+        on[i] = (on_plane(cell, method, 2 * i, p) ||
+                 on_plane(cell, method, 2 * i + 1, p));
     }
 
     // Not on any of the cell sides
@@ -3219,13 +3104,11 @@ static face_status_enum rd_grid_on_cell_face(const rd_cell_type &cell,
     return BELONGS_TO_OTHER;
 }
 
-/**
- Returns true if and only if the tetrahedron defined by p0, p1, p2, p3
- contains p.
+/** Returns true if and only if the tetrahedron defined by p0, p1, p2, p3
+    contains p.
 
- The sole purpose of this functions is to make concave_cell_contains
- more readable.
-*/
+    The sole purpose of this functions is to make concave_cell_contains
+    more readable. */
 static bool tetrahedron_by_points_contains(const point_type *p0,
                                            const point_type *p1,
                                            const point_type *p2,
@@ -3241,15 +3124,13 @@ static bool tetrahedron_by_points_contains(const point_type *p0,
     return tetrahedron_contains(pro_tet, *p);
 }
 
-/**
- Returns true if and only if the cell "cell" decomposed by "method" contains the point "p".
- This is done by decomposing the cell into 5 tetrahedrons according to the decomposition
- method for the faces.
+/** Returns true if and only if the cell "cell" decomposed by "method" contains the point "p".
+    This is done by decomposing the cell into 5 tetrahedrons according to the decomposition
+    method for the faces.
 
- Assumes the cell to not be self-intersecting!
+    Assumes the cell to not be self-intersecting!
 
- Note: This function relies *HEAVILY* on the permutation of tetrahedron_permutations.
-*/
+    Note: This function relies *HEAVILY* on the permutation of tetrahedron_permutations. */
 static bool concave_cell_contains(const rd_cell_type &cell, int method,
                                   const point_type *p) {
 
@@ -3284,24 +3165,21 @@ static bool concave_cell_contains(const rd_cell_type &cell, int method,
     return false;
 }
 
-/**
-  Observe the following quirks with this functions:
+/** Observe the following quirks with this functions:
 
-  - It is quite simple to create a cell where the center point is
+    - It is quite simple to create a cell where the center point is
     actually *not* inside the cell - that might come as a surprise!
 
-  - Cells with nonzero twist are completely discarded from the search,
+    - Cells with nonzero twist are completely discarded from the search,
     if the point (x,y,z) "should" have been found on the inside of a
     twisted cell the algorithm will incorrectly return false; a
     warning will be printed on stderr if a cell is discarded due to
     twist.
 
-  - See the documentation of rd_grid_on_cell_face for caveats regarding
-    containtment of points of cell faces.
-*/
-static bool rd_grid_cell_contains_xyz3(const rd_grid_type *rd_grid, size_t i,
-                                       size_t j, size_t k, double x, double y,
-                                       double z) {
+    - See the documentation of on_cell_face for caveats regarding
+    containtment of points of cell faces. */
+static bool cell_contains_xyz3(const rd_grid_type *rd_grid, size_t i, size_t j,
+                               size_t k, double x, double y, double z) {
     point_type p;
     const rd_cell_type &cell =
         rd_grid->cells.at(rd_grid_get_global_index3(rd_grid, i, j, k));
@@ -3313,7 +3191,7 @@ static bool rd_grid_cell_contains_xyz3(const rd_grid_type *rd_grid, size_t i,
         return false;
 
     // Pruning
-    if (!rd_grid_cube_contains(cell, &p))
+    if (!cube_contains(cell, &p))
         return false;
 
     // Checks if point is on one of the faces of the cell, and if so whether it
@@ -3322,7 +3200,7 @@ static bool rd_grid_cell_contains_xyz3(const rd_grid_type *rd_grid, size_t i,
     bool max_j = (j == rd_grid->ny - 1);
     bool max_k = (k == rd_grid->nz - 1);
     face_status_enum face_status =
-        rd_grid_on_cell_face(cell, method, &p, max_i, max_j, max_k);
+        on_cell_face(cell, method, &p, max_i, max_j, max_k);
 
     if (face_status != NOT_ON_FACE)
         return face_status == BELONGS_TO_CELL;
@@ -3345,17 +3223,18 @@ bool rd_grid_cell_contains_xyz1(const rd_grid_type *rd_grid,
                                 double z) {
     size_t i, j, k;
     rd_grid_get_ijk1(rd_grid, global_index, &i, &j, &k);
-    return rd_grid_cell_contains_xyz3(rd_grid, i, j, k, x, y, z);
+    return cell_contains_xyz3(rd_grid, i, j, k, x, y, z);
 }
 
-static void rd_grid_clear_visited(rd_grid_type *grid) {
+static void clear_visited(rd_grid_type *grid) {
     grid->visited.assign(grid->size, false);
 }
 
 /** Box coordinates are not inclusive, i.e. [i1,i2) */
-static std::optional<size_t>
-rd_grid_box_contains_xyz(rd_grid_type *grid, size_t i1, size_t i2, size_t j1,
-                         size_t j2, size_t k1, size_t k2, const point_type *p) {
+static std::optional<size_t> box_contains_xyz(rd_grid_type *grid, size_t i1,
+                                              size_t i2, size_t j1, size_t j2,
+                                              size_t k1, size_t k2,
+                                              const point_type *p) {
     for (size_t k = k1; k < k2; k++)
         for (size_t j = j1; j < j2; j++)
             for (size_t i = i1; i < i2; i++) {
@@ -3372,10 +3251,11 @@ rd_grid_box_contains_xyz(rd_grid_type *grid, size_t i1, size_t i2, size_t j1,
 }
 
 /** Search for given xyz coordinate around global start_index in a box of size bx */
-static std::optional<size_t> rd_grid_get_global_index_from_xyz_around_box(
-    rd_grid_type *grid, double x, double y, double z, size_t start_index,
-    size_t delta, point_type *p) {
-    /* Try neighbours */
+static std::optional<size_t>
+get_global_index_from_xyz_around_box(rd_grid_type *grid, double x, double y,
+                                     double z, size_t start_index, size_t delta,
+                                     point_type *p) {
+    // Try neighbours
     size_t i, j, k;
     rd_grid_get_ijk1(grid, start_index, &i, &j, &k);
 
@@ -3387,56 +3267,53 @@ static std::optional<size_t> rd_grid_get_global_index_from_xyz_around_box(
     const size_t j2 = std::min(grid->ny, j + delta);
     const size_t k2 = std::min(grid->nz, k + delta);
 
-    return rd_grid_box_contains_xyz(grid, i1, i2, j1, j2, k1, k2, p);
+    return box_contains_xyz(grid, i1, i2, j1, j2, k1, k2, p);
 }
 
-/**
-   This function will find the global index of the cell containing the
-   world coordinates (x,y,z), if no cell can be found the function
-   will return -1.
+/** This function will find the global index of the cell containing the
+    world coordinates (x,y,z), if no cell can be found the function
+    will return -1.
 
-   The function is basically based on scanning through the cells in
-   natural (i fastest) order and querying whether the cell[i,j,k]
-   contains the (x,y,z) point; not very elegant :-(
+    The function is basically based on scanning through the cells in
+    natural (i fastest) order and querying whether the cell[i,j,k]
+    contains the (x,y,z) point; not very elegant :-(
 
-   The last argument - 'start_index' - can be used to speed things up
-   a bit if you have reasonable guess of where the the (x,y,z) is
-   located. The start_index value is used as this:
-
-
-     start_index == 0: I do not have a clue, start from the beginning
-        and scan through the grid linearly.
+    The last argument - 'start_index' - can be used to speed things up
+    a bit if you have reasonable guess of where the the (x,y,z) is
+    located. The start_index value is used as this:
 
 
-     start_index != 0:
-        1. Check the cell 'start_index'.
-        2. Check the neighbours (i +/- 1, j +/- 1, k +/- 1 ).
-        3. Give up and do a linear search starting from start_index.
+    start_index == 0: I do not have a clue, start from the beginning
+    and scan through the grid linearly.
 
-*/
+
+    start_index != 0:
+    1. Check the cell 'start_index'.
+    2. Check the neighbours (i +/- 1, j +/- 1, k +/- 1 ).
+    3. Give up and do a linear search starting from start_index. */
 std::optional<size_t>
 rd_grid_get_global_index_from_xyz(rd_grid_type *grid, double x, double y,
                                   double z, std::optional<size_t> start_index) {
     point_type p;
     point_set(&p, x, y, z);
-    rd_grid_clear_visited(grid);
+    clear_visited(grid);
 
     if (start_index.has_value()) {
         size_t start = start_index.value();
-        /* Try start index */
+        // Try start index
         if (rd_grid_cell_contains_xyz1(grid, start, x, y, z))
             return start;
 
-        /* Try boxes 2, 4, 8, ..., 64  */
+        // Try boxes 2, 4, 8, ..., 64
         for (size_t bx = 1; bx <= 6; bx++) {
-            auto global_index = rd_grid_get_global_index_from_xyz_around_box(
+            auto global_index = get_global_index_from_xyz_around_box(
                 grid, x, y, z, start, size_t{1} << bx, &p);
             if (global_index)
                 return global_index;
         }
     }
 
-    /* the attempted shortcuts did not pay off. Perform full linear search. */
+    // the attempted shortcuts did not pay off. Perform full linear search.
     size_t global_size = rd_grid_get_global_size(grid);
     for (size_t index = 0; index < global_size; index++) {
         if (rd_grid_cell_contains_xyz1(grid, index, x, y, z))
@@ -3445,13 +3322,13 @@ rd_grid_get_global_index_from_xyz(rd_grid_type *grid, double x, double y,
     return std::nullopt;
 }
 
-static bool rd_grid_sublayer_contanins_xy__(const rd_grid_type *grid, double x,
-                                            double y, size_t k, size_t i1,
-                                            size_t i2, size_t j1, size_t j2,
-                                            rd::Polygon *polygon) {
+static bool sublayer_contanins_xy__(const rd_grid_type *grid, double x,
+                                    double y, size_t k, size_t i1, size_t i2,
+                                    size_t j1, size_t j2,
+                                    rd::Polygon *polygon) {
     polygon->clear();
 
-    /* Bottom edge */
+    // Bottom edge
     for (size_t i = i1; i < i2; i++) {
         double corner_pos[3];
         rd_grid_get_corner_xyz(grid, i, j1, k, &corner_pos[0], &corner_pos[1],
@@ -3459,7 +3336,7 @@ static bool rd_grid_sublayer_contanins_xy__(const rd_grid_type *grid, double x,
         polygon->add_point(corner_pos[0], corner_pos[1]);
     }
 
-    /* Right edge */
+    // Right edge
     for (size_t j = j1; j < j2; j++) {
         double corner_pos[3];
         rd_grid_get_corner_xyz(grid, i2, j, k, &corner_pos[0], &corner_pos[1],
@@ -3467,7 +3344,7 @@ static bool rd_grid_sublayer_contanins_xy__(const rd_grid_type *grid, double x,
         polygon->add_point(corner_pos[0], corner_pos[1]);
     }
 
-    /* Top edge */
+    // Top edge
     for (size_t i = i2; i > i1; i--) {
         double corner_pos[3];
         rd_grid_get_corner_xyz(grid, i, j2, k, &corner_pos[0], &corner_pos[1],
@@ -3475,7 +3352,7 @@ static bool rd_grid_sublayer_contanins_xy__(const rd_grid_type *grid, double x,
         polygon->add_point(corner_pos[0], corner_pos[1]);
     }
 
-    /* Left edge */
+    // Left edge
     for (size_t j = j2; j > j1; j--) {
         double corner_pos[3];
         rd_grid_get_corner_xyz(grid, i1, j, k, &corner_pos[0], &corner_pos[1],
@@ -3491,8 +3368,8 @@ bool rd_grid_get_ij_from_xy(const rd_grid_type *grid, double x, double y,
     auto polygon = std::make_unique<rd::Polygon>("");
     const size_t nx = grid->nx;
     const size_t ny = grid->ny;
-    bool inside = rd_grid_sublayer_contanins_xy__(grid, x, y, k, 0, nx, 0, ny,
-                                                  polygon.get());
+    bool inside =
+        sublayer_contanins_xy__(grid, x, y, k, 0, nx, 0, ny, polygon.get());
     if (inside) {
         size_t i1 = 0;
         size_t i2 = nx;
@@ -3502,12 +3379,12 @@ bool rd_grid_get_ij_from_xy(const rd_grid_type *grid, double x, double y,
         while (true) {
             if ((i2 - i1) > 1) {
                 size_t ic = (i1 + i2) / 2;
-                if (rd_grid_sublayer_contanins_xy__(grid, x, y, k, i1, ic, j1,
-                                                    j2, polygon.get()))
+                if (sublayer_contanins_xy__(grid, x, y, k, i1, ic, j1, j2,
+                                            polygon.get()))
                     i2 = ic;
                 else {
-                    if (!rd_grid_sublayer_contanins_xy__(grid, x, y, k, ic, i2,
-                                                         j1, j2, polygon.get()))
+                    if (!sublayer_contanins_xy__(grid, x, y, k, ic, i2, j1, j2,
+                                                 polygon.get()))
                         throw std::logic_error("point nowhere to be found ...");
                     i1 = ic;
                 }
@@ -3515,12 +3392,12 @@ bool rd_grid_get_ij_from_xy(const rd_grid_type *grid, double x, double y,
 
             if ((j2 - j1) > 1) {
                 size_t jc = (j1 + j2) / 2;
-                if (rd_grid_sublayer_contanins_xy__(grid, x, y, k, i1, i2, j1,
-                                                    jc, polygon.get()))
+                if (sublayer_contanins_xy__(grid, x, y, k, i1, i2, j1, jc,
+                                            polygon.get()))
                     j2 = jc;
                 else {
-                    if (!rd_grid_sublayer_contanins_xy__(grid, x, y, k, i1, i2,
-                                                         jc, j2, polygon.get()))
+                    if (!sublayer_contanins_xy__(grid, x, y, k, i1, i2, jc, j2,
+                                                 polygon.get()))
                         throw std::logic_error("point nowhere to be found ...");
                     j1 = jc;
                 }
@@ -3553,14 +3430,11 @@ void rd_grid_get_distance(rd_grid_type *grid, size_t global_index1,
     }
 }
 
-/**
-   Only checks that i,j,k are in the required intervals:
+/** Only checks that i,j,k are in the required intervals:
 
-      0 <= i < nx
-      0 <= j < ny
-      0 <= k < nz
-
-*/
+    0 <= i < nx
+    0 <= j < ny
+    0 <= k < nz */
 bool rd_grid_ijk_valid(const rd_grid_type *grid, size_t i, size_t j, size_t k) {
     return i < grid->nx && j < grid->ny && k < grid->nz;
 }
@@ -3591,13 +3465,11 @@ size_t rd_grid_get_nactive_fracture(const rd_grid_type *grid) {
     return grid->total_active_fracture;
 }
 
-/**
-   Converts: (i,j,k) -> global_index. i,j,k are zero offset.
-*/
+/** Converts: (i,j,k) -> global_index. i,j,k are zero offset. */
 size_t rd_grid_get_global_index3(const rd_grid_type *rd_grid, size_t i,
                                  size_t j, size_t k) {
     if (rd_grid_ijk_valid(rd_grid, i, j, k))
-        return rd_grid_get_global_index__(rd_grid, i, j, k);
+        return get_global_index__(rd_grid, i, j, k);
     else {
         throw std::out_of_range(fmt::format(
             "i,j,k = ({},{},{}) is invalid: nx: [0,{}>  ny: [0,{}>  nz: "
@@ -3612,12 +3484,10 @@ size_t rd_grid_get_global_index1A(const rd_grid_type *rd_grid,
     return rd_grid->inv_index_map.at(active_index);
 }
 
-/**
-   Converts: active_fracture_index -> global_index.
+/** Converts: active_fracture_index -> global_index.
 
-   Returns nullopt if the grid has no fracture cells, or if
-   active_fracture_index is out of range.
-*/
+    Returns nullopt if the grid has no fracture cells, or if
+    active_fracture_index is out of range. */
 std::optional<size_t> rd_grid_get_global_index1F(const rd_grid_type *rd_grid,
                                                  size_t active_fracture_index) {
     if (rd_grid->inv_fracture_index_map.empty() ||
@@ -3626,12 +3496,10 @@ std::optional<size_t> rd_grid_get_global_index1F(const rd_grid_type *rd_grid,
     return rd_grid->inv_fracture_index_map[active_fracture_index];
 }
 
-/**
-   Converts: (i,j,k) -> active_index
-   (i,j,k ) are zero offset.
+/** Converts: (i,j,k) -> active_index
+    (i,j,k ) are zero offset.
 
-   Returns nullopt if the cell is not active.
-*/
+    Returns nullopt if the cell is not active. */
 std::optional<size_t> rd_grid_get_active_index3(const rd_grid_type *rd_grid,
                                                 size_t i, size_t j, size_t k) {
     size_t global_index = rd_grid_get_global_index3(
@@ -3639,21 +3507,17 @@ std::optional<size_t> rd_grid_get_active_index3(const rd_grid_type *rd_grid,
     return rd_grid_get_active_index1(rd_grid, global_index);
 }
 
-/**
-   Converts: global_index -> active_index.
+/** Converts: global_index -> active_index.
 
-   Returns nullopt if the cell is not active.
-*/
+    Returns nullopt if the cell is not active. */
 std::optional<size_t> rd_grid_get_active_index1(const rd_grid_type *rd_grid,
                                                 size_t global_index) {
     return rd_grid->index_map.at(global_index);
 }
 
-/**
-   Converts: global_index -> active_fracture_index.
+/** Converts: global_index -> active_fracture_index.
 
-   Returns nullopt if the cell is not an active fracture cell.
-*/
+    Returns nullopt if the cell is not an active fracture cell. */
 std::optional<size_t>
 rd_grid_get_active_fracture_index1(const rd_grid_type *rd_grid,
                                    size_t global_index) {
@@ -3662,11 +3526,9 @@ rd_grid_get_active_fracture_index1(const rd_grid_type *rd_grid,
     return rd_grid->fracture_index_map.at(global_index);
 }
 
-/**
-  Converts global_index -> (i,j,k)
+/** Converts global_index -> (i,j,k)
 
-  This function returns C-based zero offset indices. cell_
-*/
+    This function returns C-based zero offset indices. cell_ */
 void rd_grid_get_ijk1(const rd_grid_type *grid, size_t global_index, size_t *i,
                       size_t *j, size_t *k) {
     const size_t nx = grid->nx;
@@ -3681,15 +3543,13 @@ void rd_grid_get_ijk1(const rd_grid_type *grid, size_t global_index, size_t *i,
     *i = i_index;
 }
 
-/**
-  Functions to get the 'true' (i.e. UTM or whatever) position (x,y,z).
+/** Functions to get the 'true' (i.e. UTM or whatever) position (x,y,z).
 
-  The cell center is calculated as the plain average of the eight
-  corner positions, it is quite simple to construct cells where this
-  average position is on the outside of the cell - hence there is no
-  guarantee that the (x,y,z) position returned from this function
-  actually is on the inside of the cell.
-*/
+    The cell center is calculated as the plain average of the eight
+    corner positions, it is quite simple to construct cells where this
+    average position is on the outside of the cell - hence there is no
+    guarantee that the (x,y,z) position returned from this function
+    actually is on the inside of the cell. */
 void rd_grid_get_xyz1(rd_grid_type *grid, size_t global_index, double *xpos,
                       double *ypos, double *zpos) {
     rd_cell_type &cell = grid->cells.at(global_index);
@@ -3703,15 +3563,13 @@ void rd_grid_get_xyz1(rd_grid_type *grid, size_t global_index, double *xpos,
 
 void rd_grid_get_xyz3(rd_grid_type *grid, size_t i, size_t j, size_t k,
                       double *xpos, double *ypos, double *zpos) {
-    const size_t global_index = rd_grid_get_global_index__(grid, i, j, k);
+    const size_t global_index = get_global_index__(grid, i, j, k);
     rd_grid_get_xyz1(grid, global_index, xpos, ypos, zpos);
 }
 
-/**
-   This function will return (by reference) the x,y,z values of corner
-   nr 'corner_nr' in cell 'global_index'. See the documentation of
-   tetraheder decomposition for the numbering of the corners.
-*/
+/** This function will return (by reference) the x,y,z values of corner
+    nr 'corner_nr' in cell 'global_index'. See the documentation of
+    tetraheder decomposition for the numbering of the corners. */
 void rd_grid_get_cell_corner_xyz1(const rd_grid_type *grid, size_t global_index,
                                   int corner_nr, double *xpos, double *ypos,
                                   double *zpos) {
@@ -3735,11 +3593,10 @@ void rd_grid_export_cell_corners1(const rd_grid_type *grid, size_t global_index,
     }
 }
 
-static void rd_grid_get_cell_corner_xyz3(const rd_grid_type *grid, size_t i,
-                                         size_t j, size_t k, int corner_nr,
-                                         double *xpos, double *ypos,
-                                         double *zpos) {
-    const size_t global_index = rd_grid_get_global_index__(grid, i, j, k);
+static void get_cell_corner_xyz3(const rd_grid_type *grid, size_t i, size_t j,
+                                 size_t k, int corner_nr, double *xpos,
+                                 double *ypos, double *zpos) {
+    const size_t global_index = get_global_index__(grid, i, j, k);
     rd_grid_get_cell_corner_xyz1(grid, global_index, corner_nr, xpos, ypos,
                                  zpos);
 }
@@ -3776,8 +3633,7 @@ void rd_grid_get_corner_xyz(const rd_grid_type *grid, size_t i, size_t j,
             corner_nr += 4;
         }
 
-        rd_grid_get_cell_corner_xyz3(grid, i, j, k, corner_nr, xpos, ypos,
-                                     zpos);
+        get_cell_corner_xyz3(grid, i, j, k, corner_nr, xpos, ypos, zpos);
     }
 }
 
@@ -3788,7 +3644,7 @@ double rd_grid_get_cdepth1(rd_grid_type *grid, size_t global_index) {
 }
 
 /** Returns the depth of the top surface of the cell. */
-static double rd_grid_get_top1(const rd_grid_type *grid, size_t global_index) {
+static double get_top1(const rd_grid_type *grid, size_t global_index) {
     const rd_cell_type &cell = grid->cells.at(global_index);
     double depth = 0;
 
@@ -3798,15 +3654,13 @@ static double rd_grid_get_top1(const rd_grid_type *grid, size_t global_index) {
     return depth * 0.25;
 }
 
-static double rd_grid_get_top3(const rd_grid_type *grid, size_t i, size_t j,
-                               size_t k) {
-    const size_t global_index = rd_grid_get_global_index__(grid, i, j, k);
-    return rd_grid_get_top1(grid, global_index);
+static double get_top3(const rd_grid_type *grid, size_t i, size_t j, size_t k) {
+    const size_t global_index = get_global_index__(grid, i, j, k);
+    return get_top1(grid, global_index);
 }
 
 /** Returns the depth of the bottom surface of the cell. */
-static double rd_grid_get_bottom1(const rd_grid_type *grid,
-                                  size_t global_index) {
+static double get_bottom1(const rd_grid_type *grid, size_t global_index) {
     const rd_cell_type &cell = grid->cells.at(global_index);
     double depth = 0;
 
@@ -3816,13 +3670,13 @@ static double rd_grid_get_bottom1(const rd_grid_type *grid,
     return depth * 0.25;
 }
 
-static double rd_grid_get_bottom3(const rd_grid_type *grid, size_t i, size_t j,
-                                  size_t k) {
-    const size_t global_index = rd_grid_get_global_index__(grid, i, j, k);
-    return rd_grid_get_bottom1(grid, global_index);
+static double get_bottom3(const rd_grid_type *grid, size_t i, size_t j,
+                          size_t k) {
+    const size_t global_index = get_global_index__(grid, i, j, k);
+    return get_bottom1(grid, global_index);
 }
 
-/* Returns OutsideGrid if depth is above the top or below the bottom of the column */
+/** Returns OutsideGrid if depth is above the top or below the bottom of the column */
 std::variant<OutsideGrid, size_t> rd_grid_locate_depth(const rd_grid_type *grid,
                                                        double depth, size_t i,
                                                        size_t j) {
@@ -3832,11 +3686,11 @@ std::variant<OutsideGrid, size_t> rd_grid_locate_depth(const rd_grid_type *grid,
         return OutsideGrid::below;
     else {
         size_t k = 0;
-        double bottom = rd_grid_get_top3(grid, i, j, k);
+        double bottom = get_top3(grid, i, j, k);
 
         while (true) {
             double top = bottom;
-            bottom = rd_grid_get_bottom3(grid, i, j, k);
+            bottom = get_bottom3(grid, i, j, k);
 
             if ((depth >= top) && (depth < bottom))
                 return k;
@@ -3850,19 +3704,18 @@ std::variant<OutsideGrid, size_t> rd_grid_locate_depth(const rd_grid_type *grid,
 }
 
 double rd_grid_get_top2(const rd_grid_type *grid, size_t i, size_t j) {
-    const size_t global_index = rd_grid_get_global_index__(grid, i, j, 0);
-    return rd_grid_get_top1(grid, global_index);
+    const size_t global_index = get_global_index__(grid, i, j, 0);
+    return get_top1(grid, global_index);
 }
 
 double rd_grid_get_bottom2(const rd_grid_type *grid, size_t i, size_t j) {
-    const size_t global_index =
-        rd_grid_get_global_index__(grid, i, j, grid->nz - 1);
-    return rd_grid_get_bottom1(grid, global_index);
+    const size_t global_index = get_global_index__(grid, i, j, grid->nz - 1);
+    return get_bottom1(grid, global_index);
 }
 
 double rd_grid_get_top1A(const rd_grid_type *grid, size_t active_index) {
     const size_t global_index = rd_grid_get_global_index1A(grid, active_index);
-    return rd_grid_get_top1(grid, global_index);
+    return get_top1(grid, global_index);
 }
 
 double rd_grid_get_cell_dz1(const rd_grid_type *grid, size_t global_index) {
@@ -3895,18 +3748,16 @@ double rd_grid_get_cell_dx1(const rd_grid_type *grid, size_t global_index) {
     return sqrt(dx * dx + dy * dy);
 }
 
-/**
-  The current algorithm for calculating the cell dimensions DX,DY and DZ
-  reproduces the Eclipse results from the INIT file quite well, relative error
-  on the order 1e-4 for DX and DY and 1e-3 for DZ.
+/** The current algorithm for calculating the cell dimensions DX,DY and DZ
+    reproduces the Eclipse results from the INIT file quite well, relative error
+    on the order 1e-4 for DX and DY and 1e-3 for DZ.
 
-  Observe that the DX, DY and DZ values are not tied to the cell volume; i.e.
-  the relationship:
+    Observe that the DX, DY and DZ values are not tied to the cell volume; i.e.
+    the relationship:
 
-       DX * DY * DZ = V
+    DX * DY * DZ = V
 
-  does generally not hold.
-*/
+    does generally not hold. */
 double rd_grid_get_cell_dy1(const rd_grid_type *grid, size_t global_index) {
     const rd_cell_type &cell = grid->cells.at(global_index);
     double dx = 0;
@@ -3932,9 +3783,7 @@ const nnc_info_type *rd_grid_get_cell_nnc_info1(const rd_grid_type *grid,
     return cell.nnc_info.get();
 }
 
-/*
-   Global index in [0,...,nx*ny*nz)
-*/
+/** Global index in [0,...,nx*ny*nz) */
 
 bool rd_grid_cell_active1(const rd_grid_type *rd_grid, size_t global_index) {
     return rd_grid->index_map.at(global_index).has_value();
@@ -3966,24 +3815,20 @@ static void __assert_main_grid(const rd_grid_type *rd_grid) {
             "can be used as first input");
 }
 
-/**
-   This functon will return a a rd_grid instance corresponding to the
-   lgr with name lgr_name. The function throws std::out_of_range if no
-   lgr with this name is installed under the present main grid; check
-   first with rd_grid_has_lgr() if in doubt.
+/** This functon will return a a rd_grid instance corresponding to the
+    lgr with name lgr_name. The function throws std::out_of_range if no
+    lgr with this name is installed under the present main grid; check
+    first with rd_grid_has_lgr() if in doubt.
 
-   Leading/trailing spaces on lgr_name are stripped prior to the hash lookup.
-*/
+    Leading/trailing spaces on lgr_name are stripped prior to the hash lookup. */
 rd_grid_type *rd_grid_get_lgr(const rd_grid_type *main_grid,
                               const char *__lgr_name) {
     __assert_main_grid(main_grid);
     return main_grid->LGR_hash.at(rd::strip_spaces(__lgr_name));
 }
 
-/**
-   Returns true/false if the main grid has a a lgr with name
-   __lgr_name. Leading/trailing spaces are stripped before checking.
-*/
+/** Returns true/false if the main grid has a a lgr with name
+    __lgr_name. Leading/trailing spaces are stripped before checking. */
 bool rd_grid_has_lgr(const rd_grid_type *main_grid, const char *__lgr_name) {
     if (!__lgr_name)
         return false;
@@ -4005,36 +3850,30 @@ bool rd_grid_have_coarse_cells(const rd_grid_type *main_grid) {
     return !main_grid->coarse_cells.empty();
 }
 
-/**
-   Return the number of LGR's associated with this main grid
-   instance. The main grid is not counted.
-*/
+/** Return the number of LGR's associated with this main grid
+    instance. The main grid is not counted. */
 size_t rd_grid_get_num_lgr(const rd_grid_type *main_grid) {
     __assert_main_grid(main_grid);
     return main_grid->LGR_list.size();
 }
 
-/**
-   The lgr_index has zero offset
-   rd_grid_iget_lgr( rd_grid , 0); will return the first lgr
-   rd_grid_iget_lgr( rd_grid , 1); will return the second lgr
-   The method throws std::out_of_range if lgr_index is out of bounds.
-*/
+/** The lgr_index has zero offset
+    rd_grid_iget_lgr( rd_grid , 0); will return the first lgr
+    rd_grid_iget_lgr( rd_grid , 1); will return the second lgr
+    The method throws std::out_of_range if lgr_index is out of bounds. */
 rd_grid_type *rd_grid_iget_lgr(const rd_grid_type *main_grid,
                                size_t lgr_index) {
     __assert_main_grid(main_grid);
     return main_grid->LGR_list.at(lgr_index).get();
 }
 
-/**
-   This function returns the lgr with the given lgr_nr. The lgr_nr is
-   the fourth element in the GRIDHEAD for EGRID files.  The lgr nr is
-   equal to the grid nr if the grid's are consecutive numbered and
-   read from file in increasing lgr nr order.
+/** This function returns the lgr with the given lgr_nr. The lgr_nr is
+    the fourth element in the GRIDHEAD for EGRID files.  The lgr nr is
+    equal to the grid nr if the grid's are consecutive numbered and
+    read from file in increasing lgr nr order.
 
-   This method can only be used for EGRID files. For GRID files the
-   lgr_nr is 0 for all grids.
-*/
+    This method can only be used for EGRID files. For GRID files the
+    lgr_nr is 0 for all grids. */
 rd_grid_type *rd_grid_get_lgr_from_lgr_nr(const rd_grid_type *main_grid,
                                           size_t lgr_nr) {
     __assert_main_grid(main_grid);
@@ -4044,19 +3883,17 @@ rd_grid_type *rd_grid_get_lgr_from_lgr_nr(const rd_grid_type *main_grid,
     }
 }
 
-/**
-   The following functions will return the LGR subgrid referenced by
-   the coordinates given. Observe the following:
+/** The following functions will return the LGR subgrid referenced by
+    the coordinates given. Observe the following:
 
-   1. The functions will happily return NULL if no LGR is associated
-      with the cell indicated - in fact that is (currently) the only
-      way to query whether a particular cell has a LGR.
+    1. The functions will happily return NULL if no LGR is associated
+    with the cell indicated - in fact that is (currently) the only
+    way to query whether a particular cell has a LGR.
 
-   2. If a certain cell is refined in several levels this function
-      will return a pointer to the first level of refinement. The
-      return value can can be used for repeated calls to descend
-      deeper into the refinement hierarchy.
-*/
+    2. If a certain cell is refined in several levels this function
+    will return a pointer to the first level of refinement. The
+    return value can can be used for repeated calls to descend
+    deeper into the refinement hierarchy. */
 const rd_grid_type *rd_grid_get_cell_lgr1(const rd_grid_type *grid,
                                           size_t global_index) {
     const rd_cell_type &cell = grid->cells.at(global_index);
@@ -4083,13 +3920,11 @@ const char *rd_grid_get_lgr_name(const rd_grid_type *rd_grid, size_t lgr_nr) {
     }
 }
 
-/**
-   This function returns the lgr_nr field of the grid; for GRID files, this
-   is just the occurence number in the grid file. Starting with 0 at the main
-   grid, and then increasing consecutively through the lgr sections.
-   For EGRID files, this is the LGR number (fourth element in the
-   gridhead).
-*/
+/** This function returns the lgr_nr field of the grid; for GRID files, this
+    is just the occurence number in the grid file. Starting with 0 at the main
+    grid, and then increasing consecutively through the lgr sections.
+    For EGRID files, this is the LGR number (fourth element in the
+    gridhead). */
 size_t rd_grid_get_lgr_nr(const rd_grid_type *rd_grid) {
     return rd_grid->lgr_nr;
 }
@@ -4124,45 +3959,42 @@ double rd_grid_get_cell_volume1A(const rd_grid_type *rd_grid,
     return rd_grid_get_cell_volume1(rd_grid, global_index);
 }
 
-/**
-   This function is used to translate (with the help of the rd_grid
-   functionality) i,j,k to an index which can be used to look up an
-   element in the rd_kw instance. It is just a minor convenience
-   function.
+/** This function is used to translate (with the help of the rd_grid
+    functionality) i,j,k to an index which can be used to look up an
+    element in the rd_kw instance. It is just a minor convenience
+    function.
 
-   * If the rd_kw instance has nx*ny*nz (i,j,k) are translated to a
-     global index with rd_grid_get_global_index3(). This is typically
-     the case when the rd_kw instance represents a petrophysical
-     property which is e.g. loaded from a INIT file.
+    If the rd_kw instance has nx*ny*nz (i,j,k) are translated to a
+    global index with rd_grid_get_global_index3(). This is typically
+    the case when the rd_kw instance represents a petrophysical
+    property which is e.g. loaded from a INIT file.
 
-   * If the rd_kw instance has nactive elements the (i,j,k) indices
-     are converted to an active index with
-     rd_grid_get_active_index3(). This is typically the case if the
-     rd_kw instance is a solution vector which has been loaded from a
-     restart file. If you ask for an inactive cell the function will
-     return -1.
+    If the rd_kw instance has nactive elements the (i,j,k) indices
+    are converted to an active index with
+    rd_grid_get_active_index3(). This is typically the case if the
+    rd_kw instance is a solution vector which has been loaded from a
+    restart file. If you ask for an inactive cell the function will
+    return -1.
 
-   * If the rd_kw instance has neither nx*ny*nz nor nactive elements
-     the function throws std::invalid_argument.
+    If the rd_kw instance has neither nx*ny*nz nor nactive elements
+    the function throws std::invalid_argument.
 
-   * The return value is double, irrespective of the type of the
-     underlying datatype of the rd_kw instance - the function throws
-     std::invalid_argument if the underlying type can not be safely
-     converted to double, i.e. if it is not in the set [rd_float_type ,
-     rd_int_type , rd_double_type].
+    The return value is double, irrespective of the type of the
+    underlying datatype of the rd_kw instance - the function throws
+    std::invalid_argument if the underlying type can not be safely
+    converted to double, i.e. if it is not in the set [rd_float_type ,
+    rd_int_type , rd_double_type].
 
-   * i,j,k: C-based zero offset grid coordinates.
-
-*/
-static std::optional<size_t>
-rd_grid_get_property_index__(const rd_grid_type *rd_grid, const rd::KW *rd_kw,
-                             size_t i, size_t j, size_t k) {
+    i,j,k: C-based zero offset grid coordinates. */
+static std::optional<size_t> get_property_index__(const rd_grid_type *rd_grid,
+                                                  const rd::KW *rd_kw, size_t i,
+                                                  size_t j, size_t k) {
     size_t kw_size = rd_kw->size();
 
     if (kw_size == rd_grid->nx * rd_grid->ny * rd_grid->nz)
         return rd_grid_get_global_index3(rd_grid, i, j, k);
     if (kw_size == rd_grid->total_active)
-        /* Will be nullopt if the cell is not active. */
+        // Will be nullopt if the cell is not active.
         return rd_grid_get_active_index3(rd_grid, i, j, k);
 
     throw std::invalid_argument(fmt::format(
@@ -4176,8 +4008,7 @@ double rd_grid_get_property(const rd_grid_type *rd_grid, const rd::KW *rd_kw,
                             size_t i, size_t j, size_t k) {
     rd_data_type data_type = rd_kw->data_type();
     if (rd_type_is_numeric(data_type)) {
-        auto lookup_index =
-            rd_grid_get_property_index__(rd_grid, rd_kw, i, j, k);
+        auto lookup_index = get_property_index__(rd_grid, rd_kw, i, j, k);
 
         if (lookup_index)
             return rd_kw->as_double(*lookup_index);
@@ -4193,15 +4024,13 @@ double rd_grid_get_property(const rd_grid_type *rd_grid, const rd::KW *rd_kw,
     }
 }
 
-/**
-   Returns a vector with values from rd_kw from the column given by (i,j).
-   If @rd_kw has size nactive the inactive k values will not be set and the
-   value be nan.
+/** Returns a vector with values from rd_kw from the column given by (i,j).
+    If @rd_kw has size nactive the inactive k values will not be set and the
+    value be nan.
 
-   The column vector will be filled with double values, the content of
-   rd_kw will be converted to double in the case INTE, REAL and DOUB
-   types, otherwise it raises std::invalid_argument.
-*/
+    The column vector will be filled with double values, the content of
+    rd_kw will be converted to double in the case INTE, REAL and DOUB
+    types, otherwise it raises std::invalid_argument. */
 std::vector<double> rd_grid_get_column_property(const rd_grid_type *rd_grid,
                                                 const rd::KW *rd_kw, size_t i,
                                                 size_t j) {
@@ -4242,8 +4071,8 @@ std::vector<double> rd_grid_get_column_property(const rd_grid_type *rd_grid,
     }
 }
 
-static bool rd_grid_test_lgr_consistency2(const rd_grid_type *parent,
-                                          const rd_grid_type *child) {
+static bool test_lgr_consistency2(const rd_grid_type *parent,
+                                  const rd_grid_type *child) {
     bool consistent = true;
     for (const auto &child_cell : child->cells) {
         if (child_cell.host_cell.has_value()) {
@@ -4267,40 +4096,35 @@ bool rd_grid_test_lgr_consistency(const rd_grid_type *rd_grid) {
     bool consistent = true;
     for (const auto &lgr_pair : rd_grid->children) {
         const rd_grid_type *lgr = lgr_pair.second;
-        consistent &= rd_grid_test_lgr_consistency2(rd_grid, lgr);
+        consistent &= test_lgr_consistency2(rd_grid, lgr);
         consistent &= rd_grid_test_lgr_consistency(lgr);
     }
     return consistent;
 }
 
-/*
- 'MAPUNITS'           1 'CHAR'
- 'METRES  '
+// 'MAPUNITS'           1 'CHAR'
+// 'METRES  '
+//
+// 'GRIDUNIT'           2 'CHAR'
+// 'METRES  ' '        '
 
-'GRIDUNIT'           2 'CHAR'
- 'METRES  ' '        '
-
-*/
-
-/**
-   DIMENS
-   MAPUNITS
-   MAPAXES
-   GRIDUNIT
-   RADIAL
-   COORDS
-   CORNERS
-   COORDS
-   CORNERS
-   ....
-   DIMENS
-   RADIAL
-   COORDS
-   CORNERS
-   COORDS
-   CORNERS
-   ...
-*/
+/** DIMENS
+    MAPUNITS
+    MAPAXES
+    GRIDUNIT
+    RADIAL
+    COORDS
+    CORNERS
+    COORDS
+    CORNERS
+    ....
+    DIMENS
+    RADIAL
+    COORDS
+    CORNERS
+    COORDS
+    CORNERS
+    ... */
 
 bool rd_grid_use_mapaxes(const rd_grid_type *grid) { return grid->use_mapaxes; }
 
@@ -4320,21 +4144,19 @@ static const std::unordered_map<UnitSystem, std::string> length_units = {
     {UnitSystem::LAB, "CM"},
 };
 
-static std::unique_ptr<rd::KW>
-rd_grid_alloc_mapunits_kw(UnitSystem output_unit) {
+static std::unique_ptr<rd::KW> alloc_mapunits_kw(UnitSystem output_unit) {
     return std::make_unique<rd::KW>(
         MAPUNITS_KW,
         std::initializer_list<std::string>{length_units.at(output_unit)});
 }
 
-static std::unique_ptr<rd::KW>
-rd_grid_alloc_gridunits_kw(UnitSystem output_unit) {
+static std::unique_ptr<rd::KW> alloc_gridunits_kw(UnitSystem output_unit) {
     return std::make_unique<rd::KW>(
         GRIDUNIT_KW,
         std::initializer_list<std::string>{length_units.at(output_unit), ""});
 }
 
-static UnitSystem rd_grid_check_unit_system(const rd::KW *gridunit_kw) {
+static UnitSystem check_unit_system(const rd::KW *gridunit_kw) {
     const std::string length_unit =
         rd::strip_spaces(gridunit_kw->at<std::string>(0));
 
@@ -4369,54 +4191,48 @@ float rd_grid_output_scaling(const rd_grid_type *grid, UnitSystem output_unit) {
     }
 }
 
-static void rd_grid_fwrite_mapaxes(const rd_grid_type *grid,
-                                   ERT::FortIO &fortio) {
+static void fwrite_mapaxes(const rd_grid_type *grid, ERT::FortIO &fortio) {
     if (auto mapaxes_kw = rd_grid_alloc_mapaxes_kw(grid))
         (*mapaxes_kw)->fwrite(fortio);
 }
 
-static void rd_grid_fwrite_mapunits(ERT::FortIO &fortio,
-                                    UnitSystem output_unit) {
-    std::unique_ptr<rd::KW> mapunits_kw =
-        rd_grid_alloc_mapunits_kw(output_unit);
+static void fwrite_mapunits(ERT::FortIO &fortio, UnitSystem output_unit) {
+    std::unique_ptr<rd::KW> mapunits_kw = alloc_mapunits_kw(output_unit);
     mapunits_kw->fwrite(fortio);
 }
 
-static void rd_grid_fwrite_gridunits(ERT::FortIO &fortio,
-                                     UnitSystem output_unit) {
-    std::unique_ptr<rd::KW> gridunits_kw =
-        rd_grid_alloc_gridunits_kw(output_unit);
+static void fwrite_gridunits(ERT::FortIO &fortio, UnitSystem output_unit) {
+    std::unique_ptr<rd::KW> gridunits_kw = alloc_gridunits_kw(output_unit);
     gridunits_kw->fwrite(fortio);
 }
 
-static void rd_grid_fwrite_main_GRID_headers(const rd_grid_type *rd_grid,
-                                             ERT::FortIO &fortio,
-                                             UnitSystem output_unit) {
-    rd_grid_fwrite_mapunits(fortio, output_unit);
+static void fwrite_main_GRID_headers(const rd_grid_type *rd_grid,
+                                     ERT::FortIO &fortio,
+                                     UnitSystem output_unit) {
+    fwrite_mapunits(fortio, output_unit);
 
-    rd_grid_fwrite_mapaxes(rd_grid, fortio);
+    fwrite_mapaxes(rd_grid, fortio);
 
-    rd_grid_fwrite_gridunits(fortio, output_unit);
+    fwrite_gridunits(fortio, output_unit);
 }
 
-static void rd_grid_fwrite_GRID__(const rd_grid_type *grid, int coords_size,
-                                  ERT::FortIO &fortio, UnitSystem output_unit) {
+static void fwrite_GRID__(const rd_grid_type *grid, int coords_size,
+                          ERT::FortIO &fortio, UnitSystem output_unit) {
     if (grid->parent_grid != NULL) {
         rd::KW{LGR_KW, {grid->name}}.fwrite(fortio);
     }
 
     rd::KW{DIMENS_KW,
            std::vector<int>{
-               rd_grid_checked_int(grid->nx, "nx"),
-               rd_grid_checked_int(grid->ny, "ny"),
-               rd_grid_checked_int(grid->dualp_flag == FILEHEAD_SINGLE_POROSITY
-                                       ? grid->nz
-                                       : 2 * grid->nz,
-                                   "nz")}}
+               checked_int(grid->nx, "nx"), checked_int(grid->ny, "ny"),
+               checked_int(grid->dualp_flag == FILEHEAD_SINGLE_POROSITY
+                               ? grid->nz
+                               : 2 * grid->nz,
+                           "nz")}}
         .fwrite(fortio);
 
     if (grid->parent_grid == NULL)
-        rd_grid_fwrite_main_GRID_headers(grid, fortio, output_unit);
+        fwrite_main_GRID_headers(grid, fortio, output_unit);
 
     rd::KW{RADIAL_KW, {"FALSE"}}.fwrite(fortio);
 
@@ -4425,7 +4241,7 @@ static void rd_grid_fwrite_GRID__(const rd_grid_type *grid, int coords_size,
     for (size_t k = 0; k < grid->nz; k++) {
         for (size_t j = 0; j < grid->ny; j++) {
             for (size_t i = 0; i < grid->nx; i++) {
-                size_t global_index = rd_grid_get_global_index__(grid, i, j, k);
+                size_t global_index = get_global_index__(grid, i, j, k);
                 const rd_cell_type &cell = grid->cells.at(global_index);
 
                 rd_cell_fwrite_GRID(grid, cell, false, coords_size, i, j, k,
@@ -4440,7 +4256,7 @@ static void rd_grid_fwrite_GRID__(const rd_grid_type *grid, int coords_size,
             for (size_t j = 0; j < grid->ny; j++) {
                 for (size_t i = 0; i < grid->nx; i++) {
                     size_t global_index =
-                        rd_grid_get_global_index__(grid, i, j, k - grid->nz);
+                        get_global_index__(grid, i, j, k - grid->nz);
                     const rd_cell_type &cell = grid->cells.at(global_index);
 
                     rd_cell_fwrite_GRID(grid, cell, true, coords_size, i, j, k,
@@ -4470,33 +4286,29 @@ void rd_grid_fwrite_GRID2(const rd_grid_type *grid, const char *filename,
     if (grid->coarsening_active)
         coords_size = 7;
 
-    rd_grid_fwrite_GRID__(grid, coords_size, fortio, output_unit);
+    fwrite_GRID__(grid, coords_size, fortio, output_unit);
 
     for (const auto &igrid : grid->LGR_list) {
-        rd_grid_fwrite_GRID__(igrid.get(), coords_size, fortio, output_unit);
+        fwrite_GRID__(igrid.get(), coords_size, fortio, output_unit);
     }
 }
 
-/*
-FILEHEAD          100:INTE
-MAPUNITS            1:CHAR
-MAPAXES             6:REAL
-GRIDUNIT            2:CHAR
-GRIDHEAD          100:INTE
-COORD           15990:REAL
-ZCORN          286720:REAL
-ACTNUM          35840:INTE
-ENDGRID             0:INTE
-*/
+// FILEHEAD          100:INTE
+// MAPUNITS            1:CHAR
+// MAPAXES             6:REAL
+// GRIDUNIT            2:CHAR
+// GRIDHEAD          100:INTE
+// COORD           15990:REAL
+// ZCORN          286720:REAL
+// ACTNUM          35840:INTE
+// ENDGRID             0:INTE
 
-/**
-   This function does by construction not take a grid instance as
-   argument, so that it can be called from an external scope to create
-   a standard EGRID header without creating a grid instance first.
-*/
-static void rd_grid_fwrite_main_EGRID_header(const rd_grid_type *grid,
-                                             ERT::FortIO &fortio,
-                                             UnitSystem output_unit) {
+/** This function does by construction not take a grid instance as
+    argument, so that it can be called from an external scope to create
+    a standard EGRID header without creating a grid instance first. */
+static void fwrite_main_EGRID_header(const rd_grid_type *grid,
+                                     ERT::FortIO &fortio,
+                                     UnitSystem output_unit) {
     int EGRID_VERSION = 3;
     int RELEASE_YEAR = 2007;
     int COMPAT_VERSION = 0;
@@ -4513,22 +4325,22 @@ static void rd_grid_fwrite_main_EGRID_header(const rd_grid_type *grid,
         filehead_kw.fwrite(fortio);
     }
 
-    rd_grid_fwrite_mapunits(fortio, output_unit);
+    fwrite_mapunits(fortio, output_unit);
 
-    rd_grid_fwrite_mapaxes(grid, fortio);
+    fwrite_mapaxes(grid, fortio);
 
-    rd_grid_fwrite_gridunits(fortio, output_unit);
+    fwrite_gridunits(fortio, output_unit);
 }
 
-static void rd_grid_fwrite_gridhead_kw(size_t nx, size_t ny, size_t nz,
-                                       size_t grid_nr, ERT::FortIO &fortio) {
+static void fwrite_gridhead_kw(size_t nx, size_t ny, size_t nz, size_t grid_nr,
+                               ERT::FortIO &fortio) {
     std::unique_ptr<rd::KW> gridhead_kw =
-        rd_grid_alloc_gridhead_kw(nx, ny, nz, grid_nr);
+        alloc_gridhead_kw(nx, ny, nz, grid_nr);
     gridhead_kw->fwrite(fortio);
 }
 
-static std::optional<size_t>
-rd_grid_get_bottom_valid_index(const rd_grid_type *grid, size_t i, size_t j) {
+static std::optional<size_t> get_bottom_valid_index(const rd_grid_type *grid,
+                                                    size_t i, size_t j) {
     for (size_t k = grid->nz; k-- > 0;) {
         size_t global_index = rd_grid_get_global_index3(grid, i, j, k);
 
@@ -4539,8 +4351,8 @@ rd_grid_get_bottom_valid_index(const rd_grid_type *grid, size_t i, size_t j) {
     return std::nullopt;
 }
 
-static std::optional<size_t>
-rd_grid_get_top_valid_index(const rd_grid_type *grid, size_t i, size_t j) {
+static std::optional<size_t> get_top_valid_index(const rd_grid_type *grid,
+                                                 size_t i, size_t j) {
     for (size_t k = 0; k < grid->nz; k += 1) {
         size_t global_index = rd_grid_get_global_index3(grid, i, j, k);
 
@@ -4551,14 +4363,13 @@ rd_grid_get_top_valid_index(const rd_grid_type *grid, size_t i, size_t j) {
     return std::nullopt;
 }
 
-static bool rd_grid_init_coord_section__(const rd_grid_type *grid, size_t i,
-                                         size_t j, size_t i_corner,
-                                         size_t j_corner, bool force_set,
-                                         float *coord_float,
-                                         double *coord_double) {
+static bool init_coord_section__(const rd_grid_type *grid, size_t i, size_t j,
+                                 size_t i_corner, size_t j_corner,
+                                 bool force_set, float *coord_float,
+                                 double *coord_double) {
 
-    const auto top_index = rd_grid_get_top_valid_index(grid, i, j);
-    const auto bottom_index = rd_grid_get_bottom_valid_index(grid, i, j);
+    const auto top_index = get_top_valid_index(grid, i, j);
+    const auto bottom_index = get_bottom_valid_index(grid, i, j);
 
     if (!top_index || !bottom_index)
         throw std::invalid_argument(
@@ -4573,11 +4384,9 @@ static bool rd_grid_init_coord_section__(const rd_grid_type *grid, size_t i,
         const rd_cell_type &bottom_cell = grid->cells.at(*bottom_index);
         const rd_cell_type &top_cell = grid->cells.at(*top_index);
 
-        /*
-        2---3
-        |   |
-        0---1
-        */
+        // 2---3
+        // |   |
+        // 0---1
         size_t corner_index = j_corner * 2 + i_corner;
         size_t coord_offset =
             6 * ((j + j_corner) * (grid->nx + 1) + (i + i_corner));
@@ -4627,9 +4436,8 @@ static bool rd_grid_init_coord_section__(const rd_grid_type *grid, size_t i,
     }
 }
 
-static void rd_grid_init_coord_section(const rd_grid_type *grid, size_t i,
-                                       size_t j, float *coord_float,
-                                       double *coord_double) {
+static void init_coord_section(const rd_grid_type *grid, size_t i, size_t j,
+                               float *coord_float, double *coord_double) {
     size_t i_corner = 0;
     size_t j_corner = 0;
 
@@ -4643,24 +4451,22 @@ static void rd_grid_init_coord_section(const rd_grid_type *grid, size_t i,
         j_corner = 1;
     }
 
-    rd_grid_init_coord_section__(grid, i, j, i_corner, j_corner,
-                                 /*force_set=*/true, coord_float, coord_double);
+    init_coord_section__(grid, i, j, i_corner, j_corner,
+                         /*force_set=*/true, coord_float, coord_double);
 }
 
 void rd_grid_init_coord_data(const rd_grid_type *grid, float *coord) {
-    /*
-    The coord vector contains the points defining the top and bottom
-    of the pillars. The vector contains (nx + 1) * (ny + 1) 6 element
-    chunks of data, where each chunk contains the coordinates (x,y,z)
-    of the top and the bottom of the pillar.
-    */
+    // The coord vector contains the points defining the top and bottom
+    // of the pillars. The vector contains (nx + 1) * (ny + 1) 6 element
+    // chunks of data, where each chunk contains the coordinates (x,y,z)
+    // of the top and the bottom of the pillar.
     for (size_t j = 0; j <= grid->ny; j++) {
         for (size_t i = 0; i <= grid->nx; i++)
-            rd_grid_init_coord_section(grid, i, j, coord, NULL);
+            init_coord_section(grid, i, j, coord, NULL);
     }
 }
 
-static void rd_grid_assert_coord_kw(rd_grid_type *grid) {
+static void assert_coord_kw(rd_grid_type *grid) {
     if (!grid->coord_kw) {
         grid->coord_kw = std::make_unique<rd::KW>(
             COORD_KW, rd_grid_get_coord_size(grid), RD_FLOAT);
@@ -4669,9 +4475,8 @@ static void rd_grid_assert_coord_kw(rd_grid_type *grid) {
     }
 }
 
-static void rd_grid_init_zcorn_data__(const rd_grid_type *grid,
-                                      float *zcorn_float,
-                                      double *zcorn_double) {
+static void init_zcorn_data__(const rd_grid_type *grid, float *zcorn_float,
+                              double *zcorn_double) {
     const size_t nx = grid->nx;
     const size_t ny = grid->ny;
     const size_t nz = grid->nz;
@@ -4717,7 +4522,7 @@ static void rd_grid_init_zcorn_data__(const rd_grid_type *grid,
 }
 
 void rd_grid_init_zcorn_data(const rd_grid_type *grid, float *zcorn) {
-    rd_grid_init_zcorn_data__(grid, zcorn, NULL);
+    init_zcorn_data__(grid, zcorn, NULL);
 }
 
 std::unique_ptr<rd::KW> rd_grid_alloc_zcorn_kw(const rd_grid_type *grid) {
@@ -4752,17 +4557,17 @@ void rd_grid_init_actnum_data(const rd_grid_type *grid, int *actnum) {
         if (!cell.coarse_group)
             actnum[i] = cell.active;
         else {
-            /* In the case of coarse cells we must query the coarse cell for
-            the original, uncoarsened distribution of actnum values. */
+            // In the case of coarse cells we must query the coarse cell for
+            // the original, uncoarsened distribution of actnum values.
             rd_coarse_cell_type *coarse_cell =
                 rd_grid_iget_coarse_group(grid, cell.coarse_group.value());
 
-            /* 1: Set all the elements in the coarse group to inactive. */
+            // 1: Set all the elements in the coarse group to inactive.
             for (size_t index : rd_coarse_cell_get_index_vector(coarse_cell))
                 actnum[index] = CELL_NOT_ACTIVE;
 
-            /* 2: Explicitly pick up the active cells from the coarse group
-            and mark them correctly. */
+            // 2: Explicitly pick up the active cells from the coarse group
+            // and mark them correctly.
             {
                 size_t num_active = rd_coarse_cell_get_num_active(coarse_cell);
                 for (size_t j = 0; j < num_active; j++) {
@@ -4843,8 +4648,7 @@ void rd_grid_global_kw_copy(const rd_grid_type *grid, rd::KW *target_kw,
             rd_grid_get_nactive(grid)));
 }
 
-static std::unique_ptr<rd::KW>
-rd_grid_alloc_hostnum_kw(const rd_grid_type *grid) {
+static std::unique_ptr<rd::KW> alloc_hostnum_kw(const rd_grid_type *grid) {
     if (grid->size > std::numeric_limits<int>::max())
         throw std::out_of_range(
             "Size of grid overflowed max size of HOSTNUM keyword");
@@ -4857,8 +4661,7 @@ rd_grid_alloc_hostnum_kw(const rd_grid_type *grid) {
     return std::make_unique<rd::KW>(HOSTNUM_KW, hostnum);
 }
 
-static std::unique_ptr<rd::KW>
-rd_grid_alloc_corsnum_kw(const rd_grid_type *grid) {
+static std::unique_ptr<rd::KW> alloc_corsnum_kw(const rd_grid_type *grid) {
     if (grid->size > std::numeric_limits<int>::max())
         throw std::out_of_range(
             "Size of grid overflowed max size of CORSNUM keyword");
@@ -4870,8 +4673,7 @@ rd_grid_alloc_corsnum_kw(const rd_grid_type *grid) {
     return std::make_unique<rd::KW>(CORSNUM_KW, corsnum);
 }
 
-static void rd_grid_fwrite_self_nnc(const rd_grid_type *grid,
-                                    ERT::FortIO &fortio) {
+static void fwrite_self_nnc(const rd_grid_type *grid, ERT::FortIO &fortio) {
     const int default_index = 1;
     std::vector<int> g1(0, default_index);
     std::vector<int> g2(0, default_index);
@@ -4891,24 +4693,22 @@ static void rd_grid_fwrite_self_nnc(const rd_grid_type *grid,
                     g1.resize(nnc_index + 1, default_index);
                     g2.resize(nnc_index + 1, default_index);
                 }
-                g1[nnc_index] = rd_grid_checked_int(g + 1, "NNC cell number");
-                g2[nnc_index] = rd_grid_checked_int(
-                    nnc_vector_iget_grid_index(nnc_vector, i) + 1,
-                    "NNC cell number");
+                g1[nnc_index] = checked_int(g + 1, "NNC cell number");
+                g2[nnc_index] =
+                    checked_int(nnc_vector_iget_grid_index(nnc_vector, i) + 1,
+                                "NNC cell number");
             }
         }
     }
     if (g1.size() > static_cast<size_t>(std::numeric_limits<int>::max()))
-        throw std::overflow_error(
-            "rd_grid_fwrite_self_nnc: NNC count exceeds INT_MAX");
+        throw std::overflow_error("fwrite_self_nnc: NNC count exceeds INT_MAX");
     int num_nnc = static_cast<int>(g1.size());
 
     rd::KW nnc1_kw{NNC1_KW, std::move(g1)};
     rd::KW nnc2_kw{NNC2_KW, std::move(g2)};
     std::vector<int> nnchead_data(NNCHEAD_SIZE, 0);
     nnchead_data[NNCHEAD_NUMNNC_INDEX] = num_nnc;
-    nnchead_data[NNCHEAD_LGR_INDEX] =
-        rd_grid_checked_int(grid->lgr_nr, "LGR number");
+    nnchead_data[NNCHEAD_LGR_INDEX] = checked_int(grid->lgr_nr, "LGR number");
 
     rd::KW nnchead_kw{NNCHEAD_KW, std::move(nnchead_data)};
     nnchead_kw.fwrite(fortio);
@@ -4916,15 +4716,15 @@ static void rd_grid_fwrite_self_nnc(const rd_grid_type *grid,
     nnc2_kw.fwrite(fortio);
 }
 
-static void rd_grid_fwrite_EGRID__(rd_grid_type *grid, ERT::FortIO &fortio,
-                                   UnitSystem output_unit) {
+static void fwrite_EGRID__(rd_grid_type *grid, ERT::FortIO &fortio,
+                           UnitSystem output_unit) {
     bool is_lgr = true;
     if (grid->parent_grid == NULL)
         is_lgr = false;
 
-    /* Writing header */
+    // Writing header
     if (!is_lgr) {
-        rd_grid_fwrite_main_EGRID_header(grid, fortio, output_unit);
+        fwrite_main_EGRID_header(grid, fortio, output_unit);
     } else {
         rd::KW{LGR_KW, {grid->name}}.fwrite(fortio);
 
@@ -4939,11 +4739,10 @@ static void rd_grid_fwrite_EGRID__(rd_grid_type *grid, ERT::FortIO &fortio,
         }
     }
 
-    rd_grid_fwrite_gridhead_kw(grid->nx, grid->ny, grid->nz, grid->lgr_nr,
-                               fortio);
-    /* Writing main grid data */
+    fwrite_gridhead_kw(grid->nx, grid->ny, grid->nz, grid->lgr_nr, fortio);
+    // Writing main grid data
     {
-        rd_grid_assert_coord_kw(grid);
+        assert_coord_kw(grid);
         {
             rd::KW coord_kw{*grid->coord_kw.get()};
             auto zcorn_kw = rd_grid_alloc_zcorn_kw(grid);
@@ -4961,11 +4760,11 @@ static void rd_grid_fwrite_EGRID__(rd_grid_type *grid, ERT::FortIO &fortio,
             actnum_kw->fwrite(fortio);
         }
         if (is_lgr) {
-            auto hostnum_kw = rd_grid_alloc_hostnum_kw(grid);
+            auto hostnum_kw = alloc_hostnum_kw(grid);
             hostnum_kw->fwrite(fortio);
         }
         if (grid->coarsening_active) {
-            auto corsnum_kw = rd_grid_alloc_corsnum_kw(grid);
+            auto corsnum_kw = alloc_corsnum_kw(grid);
             corsnum_kw->fwrite(fortio);
         }
 
@@ -4979,7 +4778,7 @@ static void rd_grid_fwrite_EGRID__(rd_grid_type *grid, ERT::FortIO &fortio,
         rd::KW endlgr_kw{ENDLGR_KW, 0, RD_INT};
         endlgr_kw.fwrite(fortio);
     }
-    rd_grid_fwrite_self_nnc(grid, fortio);
+    fwrite_self_nnc(grid, fortio);
 }
 
 void rd_grid_fwrite_EGRID2(rd_grid_type *grid, const char *filename,
@@ -4993,17 +4792,15 @@ void rd_grid_fwrite_EGRID2(rd_grid_type *grid, const char *filename,
     }
     ERT::FortIO fortio(filename, std::ios_base::out, fmt_file);
 
-    rd_grid_fwrite_EGRID__(grid, fortio, output_unit);
+    fwrite_EGRID__(grid, fortio, output_unit);
     for (const auto &igrid : grid->LGR_list) {
-        rd_grid_fwrite_EGRID__(igrid.get(), fortio, output_unit);
+        fwrite_EGRID__(igrid.get(), fortio, output_unit);
     }
 }
 
-/**
-   The construction with rd_grid_fwrite_EGRID() and
-   rd_grid_fwrite_EGRID2() is an attempt to create API stability. New
-   code should use the rd_grid_fwrite_EGRID2() function.
-*/
+/** The construction with rd_grid_fwrite_EGRID() and
+    rd_grid_fwrite_EGRID2() is an attempt to create API stability. New
+    code should use the rd_grid_fwrite_EGRID2() function. */
 void rd_grid_fwrite_EGRID(rd_grid_type *grid, const char *filename,
                           bool output_metric) {
     auto output_unit = UnitSystem::METRIC;
@@ -5022,7 +4819,7 @@ bool rd_grid_dual_grid(const rd_grid_type *rd_grid) {
 }
 
 static std::unique_ptr<rd::KW>
-rd_grid_alloc_volume_kw_active(const rd_grid_type *grid) {
+alloc_volume_kw_active(const rd_grid_type *grid) {
     const size_t size = rd_grid_get_active_size(grid);
     std::vector<double> volume(size);
     for (size_t active_index = 0; active_index < size; active_index++)
@@ -5031,7 +4828,7 @@ rd_grid_alloc_volume_kw_active(const rd_grid_type *grid) {
 }
 
 static std::unique_ptr<rd::KW>
-rd_grid_alloc_volume_kw_global(const rd_grid_type *grid) {
+alloc_volume_kw_global(const rd_grid_type *grid) {
     const size_t size = rd_grid_get_global_size(grid);
     std::vector<double> volume(size);
     for (size_t global_index = 0; global_index < size; global_index++)
@@ -5042,14 +4839,14 @@ rd_grid_alloc_volume_kw_global(const rd_grid_type *grid) {
 std::unique_ptr<rd::KW> rd_grid_alloc_volume_kw(const rd_grid_type *grid,
                                                 bool active_size) {
     if (active_size)
-        return rd_grid_alloc_volume_kw_active(grid);
+        return alloc_volume_kw_active(grid);
     else
-        return rd_grid_alloc_volume_kw_global(grid);
+        return alloc_volume_kw_global(grid);
 }
 
-//This function is meant to be used w/ pandas datafram and numpy
-//Note: global_index must be allocated w/ rd_grid->total_active or rd_grid->global_size int32 data points
-//      index_data must be allocated w/ (4 * rd_grid->total_active or rd_grid->global_size) int32 data points.
+/** This function is meant to be used w/ pandas datafram and numpy
+    Note: global_index must be allocated w/ rd_grid->total_active or rd_grid->global_size int32 data points
+         index_data must be allocated w/ (4 * rd_grid->total_active or rd_grid->global_size) int32 data points. */
 void rd_grid_export_index(const rd_grid_type *grid, int *global_index,
                           int *index_data, bool active_only) {
     // The index data has 4 values per cell, and all values are less than the
@@ -5062,7 +4859,7 @@ void rd_grid_export_index(const rd_grid_type *grid, int *global_index,
     for (size_t k = 0; k < grid->nz; k++)
         for (size_t j = 0; j < grid->ny; j++)
             for (size_t i = 0; i < grid->nx; i++) {
-                size_t g = rd_grid_get_global_index__(grid, i, j, k);
+                size_t g = get_global_index__(grid, i, j, k);
                 const auto &active_index = grid->cells[g].active_index[0];
                 if (!active_only || active_index.has_value()) {
                     global_index[pos_indx++] = static_cast<int>(g);
@@ -5081,10 +4878,8 @@ rd_grid_ptr make_rectangular_grid(size_t nx, size_t ny, size_t nz, double dx,
             &rd_grid_free};
 }
 
-/**
-  this function implements functionality to load eclipse grid files,
-  both .egrid and .grid files - in a transparent fashion.
-*/
+/** this function implements functionality to load eclipse grid files,
+    both .egrid and .grid files - in a transparent fashion. */
 rd_grid_ptr read_grid(const std::filesystem::path &filename) {
     return {rd_grid_alloc(filename.string().c_str()), &rd_grid_free};
 }
