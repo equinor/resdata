@@ -4243,7 +4243,7 @@ void rd::Grid::init_actnum_data(int *actnum) const {
 std::unique_ptr<rd::KW> rd::Grid::alloc_actnum_kw() const {
     if (this->size > std::numeric_limits<int>::max())
         throw std::out_of_range(
-            "Size of this overflowed max size of ACTNUM keyword");
+            "Size of grid overflowed max size of ACTNUM keyword");
     auto actnum_kw = std::make_unique<rd::KW>(ACTNUM_KW, this->size, RD_INT);
     this->init_actnum_data(actnum_kw->get_vector<int>().data());
     return actnum_kw;
@@ -4497,7 +4497,7 @@ void rd::Grid::export_index(int *global_index, int *index_data,
     // The index data has 4 values per cell, and all values are less than the
     // number of cells.
     if (this->size > static_cast<size_t>(std::numeric_limits<int>::max()) / 4)
-        throw std::out_of_range("Size of this overflowed max size of index "
+        throw std::out_of_range("Size of grid overflowed max size of index "
                                 "export");
     size_t pos_indx = 0;
     size_t pos_data = 0;
