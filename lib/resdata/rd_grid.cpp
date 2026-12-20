@@ -714,7 +714,7 @@ struct rd_grid_struct {
                           containing this lgr. the indices are inclusive - zero offset */
 
     int dualp_flag;
-    bool use_mapaxes;
+    bool mapaxes_enabled;
     double unit_x[2];
     double unit_y[2];
     double origo[2];
@@ -728,10 +728,72 @@ struct rd_grid_struct {
 
     UnitSystem unit_system;
     int eclipse_version;
+
+    UnitSystem get_unit_system() const { return this->unit_system; }
+
+    // Only checks that i,j,k are in the required intervals:
+    //
+    // 0 <= i < nx
+    // 0 <= j < ny
+    // 0 <= k < nz
+    bool ijk_valid(size_t i, size_t j, size_t k) const {
+        return i < this->nx && j < this->ny && k < this->nz;
+    }
+
+    void get_dims(size_t *nx, size_t *ny, size_t *nz,
+                  size_t *active_size) const {
+        if (nx != NULL)
+            *nx = this->nx;
+        if (ny != NULL)
+            *ny = this->ny;
+        if (nz != NULL)
+            *nz = this->nz;
+        if (active_size != NULL)
+            *active_size = this->total_active;
+    }
+
+    size_t get_nx() const { return this->nx; }
+
+    size_t get_ny() const { return this->ny; }
+
+    size_t get_nz() const { return this->nz; }
+
+    size_t get_nactive() const { return this->total_active; }
+
+    size_t get_nactive_fracture() const { return this->total_active_fracture; }
+
+    // This function returns the lgr_nr field of the grid; for GRID files, this
+    // is just the occurence number in the grid file. Starting with 0 at the main
+    // grid, and then increasing consecutively through the lgr sections.
+    // For EGRID files, this is the LGR number (fourth element in the
+    // gridhead).
+    size_t get_lgr_nr() const { return this->lgr_nr; }
+
+    const char *get_name() const {
+        return this->name.empty() ? NULL : this->name.c_str();
+    }
+
+    size_t get_global_size() const { return this->size; }
+
+    size_t get_active_size() const { return this->get_nactive(); }
+
+    bool use_mapaxes() const { return this->mapaxes_enabled; }
+
+    size_t get_coord_size() const {
+        return RD_GRID_COORD_SIZE(this->nx, this->ny);
+    }
+
+    size_t get_zcorn_size() const {
+        return RD_GRID_ZCORN_SIZE(this->nx, this->ny, this->nz);
+    }
+
+    bool have_coarse_cells() const { return !this->coarse_cells.empty(); }
+
+    size_t get_num_coarse_groups() const { return this->coarse_cells.size(); }
 };
 
 UnitSystem rd_grid_get_unit_system(const rd_grid_type *grid) {
-    return grid->unit_system;
+    return grid->get_unit_system();
 }
 
 static void rd_cell_compare(const rd_cell_type &c1, const rd_cell_type &c2,
@@ -833,7 +895,7 @@ static void rd_cell_fwrite_GRID(const rd_grid_type *grid,
 
         for (size_t c = 0; c < 8; c++) {
             point_copy_values(&point, &cell.corner_list[c]);
-            if (grid->use_mapaxes)
+            if (grid->mapaxes_enabled)
                 point_mapaxes_invtransform(&point, grid->origo, grid->unit_x,
                                            grid->unit_y);
 
@@ -1292,7 +1354,7 @@ static rd_grid_type *alloc_empty(rd_grid_type *global_grid,
         grid->unit_y[1] = global_grid->unit_y[1];
         grid->origo[0] = global_grid->origo[0];
         grid->origo[1] = global_grid->origo[1];
-        grid->use_mapaxes = global_grid->use_mapaxes;
+        grid->mapaxes_enabled = global_grid->mapaxes_enabled;
     } else {
         grid->unit_x[0] = 1;
         grid->unit_x[1] = 0;
@@ -1300,7 +1362,7 @@ static rd_grid_type *alloc_empty(rd_grid_type *global_grid,
         grid->unit_y[1] = 1;
         grid->origo[0] = 0;
         grid->origo[1] = 0;
-        grid->use_mapaxes = false;
+        grid->mapaxes_enabled = false;
     }
 
     grid->name = "";
@@ -1335,7 +1397,7 @@ static void set_cell_EGRID(rd_grid_type *rd_grid, size_t i, size_t j, size_t k,
             int c = ip + iz * 4;
             point_set(&cell.corner_list[c], x[ip][iz], y[ip][iz], z[ip][iz]);
 
-            if (rd_grid->use_mapaxes)
+            if (rd_grid->mapaxes_enabled)
                 point_mapaxes_transform(&cell.corner_list[c], rd_grid->origo,
                                         rd_grid->unit_x, rd_grid->unit_y);
         }
@@ -1445,7 +1507,7 @@ static void set_cell_GRID(rd_grid_type *rd_grid, int coords_size,
                 point_set(&cell.corner_list[c], corners[3 * c],
                           corners[3 * c + 1], corners[3 * c + 2]);
 
-                if (rd_grid->use_mapaxes)
+                if (rd_grid->mapaxes_enabled)
                     point_mapaxes_transform(&cell.corner_list[c],
                                             rd_grid->origo, rd_grid->unit_x,
                                             rd_grid->unit_y);
@@ -1736,7 +1798,7 @@ static void init_mapaxes(rd_grid_type *rd_grid, bool apply_mapaxes,
         // If the apply_mapaxes variable is false we will not apply the
         // transformation; however we will still internalize the mapaxes
         // information, and also output that if the file is saved again.
-        rd_grid->use_mapaxes = apply_mapaxes;
+        rd_grid->mapaxes_enabled = apply_mapaxes;
     }
 }
 
@@ -2924,7 +2986,7 @@ static bool compare_index(const rd_grid_type *g1, const rd_grid_type *g2,
 static bool compare_mapaxes(const rd_grid_type *g1, const rd_grid_type *g2,
                             bool verbose) {
     bool equal = true;
-    if (g1->use_mapaxes == g2->use_mapaxes) {
+    if (g1->mapaxes_enabled == g2->mapaxes_enabled) {
         if (g1->mapaxes != g2->mapaxes)
             equal = false;
     } else
@@ -3432,39 +3494,27 @@ void rd_grid_get_distance(rd_grid_type *grid, size_t global_index1,
     }
 }
 
-/** Only checks that i,j,k are in the required intervals:
-
-    0 <= i < nx
-    0 <= j < ny
-    0 <= k < nz */
 bool rd_grid_ijk_valid(const rd_grid_type *grid, size_t i, size_t j, size_t k) {
-    return i < grid->nx && j < grid->ny && k < grid->nz;
+    return grid->ijk_valid(i, j, k);
 }
 
 void rd_grid_get_dims(const rd_grid_type *grid, size_t *nx, size_t *ny,
                       size_t *nz, size_t *active_size) {
-    if (nx != NULL)
-        *nx = grid->nx;
-    if (ny != NULL)
-        *ny = grid->ny;
-    if (nz != NULL)
-        *nz = grid->nz;
-    if (active_size != NULL)
-        *active_size = grid->total_active;
+    grid->get_dims(nx, ny, nz, active_size);
 }
 
-size_t rd_grid_get_nz(const rd_grid_type *grid) { return grid->nz; }
+size_t rd_grid_get_nz(const rd_grid_type *grid) { return grid->get_nz(); }
 
-size_t rd_grid_get_nx(const rd_grid_type *grid) { return grid->nx; }
+size_t rd_grid_get_nx(const rd_grid_type *grid) { return grid->get_nx(); }
 
-size_t rd_grid_get_ny(const rd_grid_type *grid) { return grid->ny; }
+size_t rd_grid_get_ny(const rd_grid_type *grid) { return grid->get_ny(); }
 
 size_t rd_grid_get_nactive(const rd_grid_type *grid) {
-    return grid->total_active;
+    return grid->get_nactive();
 }
 
 size_t rd_grid_get_nactive_fracture(const rd_grid_type *grid) {
-    return grid->total_active_fracture;
+    return grid->get_nactive_fracture();
 }
 
 /** Converts: (i,j,k) -> global_index. i,j,k are zero offset. */
@@ -3845,11 +3895,11 @@ bool rd_grid_has_lgr_nr(const rd_grid_type *main_grid, size_t lgr_nr) {
 }
 
 size_t rd_grid_get_num_coarse_groups(const rd_grid_type *main_grid) {
-    return main_grid->coarse_cells.size();
+    return main_grid->get_num_coarse_groups();
 }
 
 bool rd_grid_have_coarse_cells(const rd_grid_type *main_grid) {
-    return !main_grid->coarse_cells.empty();
+    return main_grid->have_coarse_cells();
 }
 
 /** Return the number of LGR's associated with this main grid
@@ -3922,25 +3972,20 @@ const char *rd_grid_get_lgr_name(const rd_grid_type *rd_grid, size_t lgr_nr) {
     }
 }
 
-/** This function returns the lgr_nr field of the grid; for GRID files, this
-    is just the occurence number in the grid file. Starting with 0 at the main
-    grid, and then increasing consecutively through the lgr sections.
-    For EGRID files, this is the LGR number (fourth element in the
-    gridhead). */
 size_t rd_grid_get_lgr_nr(const rd_grid_type *rd_grid) {
-    return rd_grid->lgr_nr;
+    return rd_grid->get_lgr_nr();
 }
 
 const char *rd_grid_get_name(const rd_grid_type *rd_grid) {
-    return rd_grid->name.empty() ? NULL : rd_grid->name.c_str();
+    return rd_grid->get_name();
 }
 
 size_t rd_grid_get_global_size(const rd_grid_type *rd_grid) {
-    return rd_grid->size;
+    return rd_grid->get_global_size();
 }
 
 size_t rd_grid_get_active_size(const rd_grid_type *rd_grid) {
-    return rd_grid_get_nactive(rd_grid);
+    return rd_grid->get_active_size();
 }
 
 bool rd_grid_cell_regular1(rd_grid_type *rd_grid, size_t global_index) {
@@ -4128,7 +4173,9 @@ bool rd_grid_test_lgr_consistency(const rd_grid_type *rd_grid) {
     CORNERS
     ... */
 
-bool rd_grid_use_mapaxes(const rd_grid_type *grid) { return grid->use_mapaxes; }
+bool rd_grid_use_mapaxes(const rd_grid_type *grid) {
+    return grid->use_mapaxes();
+}
 
 std::optional<std::unique_ptr<rd::KW>>
 rd_grid_alloc_mapaxes_kw(const rd_grid_type *grid) {
@@ -4400,7 +4447,7 @@ static bool init_coord_section__(const rd_grid_type *grid, size_t i, size_t j,
             if ((top_point.z == bottom_point.z) && (force_set == false)) {
                 return false;
             } else {
-                if (grid->use_mapaxes) {
+                if (grid->mapaxes_enabled) {
                     point_mapaxes_invtransform(&top_point, grid->origo,
                                                grid->unit_x, grid->unit_y);
                     point_mapaxes_invtransform(&bottom_point, grid->origo,
@@ -4546,11 +4593,11 @@ std::unique_ptr<rd::KW> rd_grid_alloc_coord_kw(const rd_grid_type *grid) {
 }
 
 size_t rd_grid_get_coord_size(const rd_grid_type *grid) {
-    return RD_GRID_COORD_SIZE(grid->nx, grid->ny);
+    return grid->get_coord_size();
 }
 
 size_t rd_grid_get_zcorn_size(const rd_grid_type *grid) {
-    return RD_GRID_ZCORN_SIZE(grid->nx, grid->ny, grid->nz);
+    return grid->get_zcorn_size();
 }
 
 void rd_grid_init_actnum_data(const rd_grid_type *grid, int *actnum) {
