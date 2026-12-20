@@ -28,8 +28,8 @@ int main(int argc, char **argv) {
         rd::KW *actnum = GRID_file->get_kw("ACTNUM", 0);
         rd::KW *swat = RST_file->get_kw("SWAT", 0);
         rd::KW *permx = INIT_file->get_kw("PERMX", 0);
-        size_t fracture_size = rd_grid_get_nactive_fracture(rd_grid.get());
-        size_t matrix_size = rd_grid_get_nactive(rd_grid.get());
+        size_t fracture_size = rd_grid->get_nactive_fracture();
+        size_t matrix_size = rd_grid->get_nactive();
 
         test_assert_size_t_equal(fracture_size + matrix_size, swat->size());
         test_assert_size_t_equal(fracture_size + matrix_size, permx->size());
@@ -39,24 +39,21 @@ int main(int argc, char **argv) {
             size_t matrix_index = 0;
             size_t fracture_index = 0;
 
-            for (gi = 0; gi < rd_grid_get_global_size(rd_grid.get()); gi++) {
+            for (gi = 0; gi < rd_grid->get_global_size(); gi++) {
                 if (actnum->at<int>(gi) & CELL_ACTIVE_MATRIX) {
+                    test_assert_size_t_equal(*rd_grid->get_active_index1(gi),
+                                             matrix_index);
                     test_assert_size_t_equal(
-                        *rd_grid_get_active_index1(rd_grid.get(), gi),
-                        matrix_index);
-                    test_assert_size_t_equal(
-                        rd_grid_get_global_index1A(rd_grid.get(), matrix_index),
-                        gi);
+                        rd_grid->get_global_index1A(matrix_index), gi);
                     matrix_index++;
                 }
 
                 if (actnum->at<int>(gi) & CELL_ACTIVE_FRACTURE) {
                     test_assert_size_t_equal(
-                        *rd_grid_get_active_fracture_index1(rd_grid.get(), gi),
+                        *rd_grid->get_active_fracture_index1(gi),
                         fracture_index);
-                    test_assert_size_t_equal(*rd_grid_get_global_index1F(
-                                                 rd_grid.get(), fracture_index),
-                                             gi);
+                    test_assert_size_t_equal(
+                        *rd_grid->get_global_index1F(fracture_index), gi);
                     fracture_index++;
                 }
             }

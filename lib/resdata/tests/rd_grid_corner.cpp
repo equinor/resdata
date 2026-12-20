@@ -8,7 +8,7 @@
 void test_invalid(rd_grid_type *grid) {
     double x, y, z;
 
-    test_assert_throw(rd_grid_get_corner_xyz(grid, 10, 10, 11, &x, &y, &z),
+    test_assert_throw(grid->get_corner_xyz(10, 10, 11, &x, &y, &z),
                       std::out_of_range);
 }
 
@@ -18,24 +18,24 @@ void test_OK(const rd_grid_type *grid) {
     double y8[8];
     double z8[8];
 
-    rd_grid_get_corner_xyz(grid, 0, 0, 0, &x, &y, &z);
+    grid->get_corner_xyz(0, 0, 0, &x, &y, &z);
     test_assert_double_equal(x, 0);
     test_assert_double_equal(y, 0);
     test_assert_double_equal(z, 0);
 
-    rd_grid_get_corner_xyz(grid, 4, 5, 6, &x, &y, &z);
+    grid->get_corner_xyz(4, 5, 6, &x, &y, &z);
     test_assert_double_equal(x, 4);
     test_assert_double_equal(y, 5);
     test_assert_double_equal(z, 6);
 
-    rd_grid_get_corner_xyz(grid, 10, 10, 10, &x, &y, &z);
+    grid->get_corner_xyz(10, 10, 10, &x, &y, &z);
     test_assert_double_equal(x, 10);
     test_assert_double_equal(y, 10);
     test_assert_double_equal(z, 10);
 
-    rd_grid_export_cell_corners1(grid, 456, x8, y8, z8);
+    grid->export_cell_corners1(456, x8, y8, z8);
     for (int i = 0; i < 8; i++) {
-        rd_grid_get_cell_corner_xyz1(grid, 456, i, &x, &y, &z);
+        grid->get_cell_corner_xyz1(456, i, &x, &y, &z);
         test_assert_double_equal(x, x8[i]);
         test_assert_double_equal(y, y8[i]);
         test_assert_double_equal(z, z8[i]);

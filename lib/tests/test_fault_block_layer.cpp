@@ -34,7 +34,7 @@ TEST_CASE("fault_block_layer methods", "[fault_block_layer]") {
         size_t nx = 5, ny = 5, nz = 3;
         auto grid = make_grid(nx, ny, nz);
         auto idx = [&](size_t i, size_t j) {
-            return rd_grid_get_global_index3(grid.get(), i, j, 0);
+            return grid->get_global_index3(i, j, 0);
         };
         auto layer = make_fb_layer(grid.get(), 0);
         layer_type *geo_layer = fault_block_layer_get_layer(layer.get());
@@ -142,7 +142,7 @@ TEST_CASE("fault_block_layer methods", "[fault_block_layer]") {
             kw.at<int>(idx(0, 0)) = 1;
             kw.at<int>(idx(1, 0)) = 1;
             kw.at<int>(idx(1, 1)) = 2;
-            kw.at<int>(rd_grid_get_global_index3(grid.get(), 2, 1, 0)) = 2;
+            kw.at<int>(grid->get_global_index3(2, 1, 0)) = 2;
 
             WHEN("scan_kw is called") {
                 bool ok = fault_block_layer_scan_kw(layer.get(), &kw);
@@ -401,8 +401,8 @@ TEST_CASE("fault_block_layer methods", "[fault_block_layer]") {
             rd::KW kw{"FAULTBLK", nx * ny * nz, RD_INT};
 
             // Two cells with block id=1 in the last layer only
-            kw.at<int>(rd_grid_get_global_index3(grid.get(), 0, 0, 2)) = 1;
-            kw.at<int>(rd_grid_get_global_index3(grid.get(), 1, 0, 2)) = 1;
+            kw.at<int>(grid->get_global_index3(0, 0, 2)) = 1;
+            kw.at<int>(grid->get_global_index3(1, 0, 2)) = 1;
 
             WHEN("scan_kw is called on layer k=2 (last layer, where data "
                  "lives)") {

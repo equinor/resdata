@@ -93,18 +93,16 @@ TEST_CASE("rd_region", "[rd_region]") {
             }
 
             SECTION("Contains global") {
-                size_t global_idx =
-                    rd_grid_get_global_index3(grid.get(), 2, 0, 0);
+                size_t global_idx = grid->get_global_index3(2, 0, 0);
                 REQUIRE(rd_region_contains_global(region, global_idx) == true);
-                global_idx = rd_grid_get_global_index3(grid.get(), 0, 0, 0);
+                global_idx = grid->get_global_index3(0, 0, 0);
                 REQUIRE(rd_region_contains_global(region, global_idx) == false);
             }
 
             SECTION("Contains active") {
-                auto active_idx =
-                    rd_grid_get_active_index3(grid.get(), 2, 0, 0);
+                auto active_idx = grid->get_active_index3(2, 0, 0);
                 REQUIRE(rd_region_contains_active(region, *active_idx) == true);
-                active_idx = rd_grid_get_active_index3(grid.get(), 0, 0, 0);
+                active_idx = grid->get_active_index3(0, 0, 0);
                 REQUIRE(rd_region_contains_active(region, *active_idx) ==
                         false);
             }

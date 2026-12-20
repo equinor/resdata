@@ -13,12 +13,12 @@
 #include <resdata/rd_util.hpp>
 
 void verify_simple_nnc(const rd_grid_type *grid) {
-    test_assert_not_NULL(rd_grid_get_cell_nnc_info1(grid, 5));
-    test_assert_not_NULL(rd_grid_get_cell_nnc_info1(grid, 8));
+    test_assert_not_NULL(grid->get_cell_nnc_info1(5));
+    test_assert_not_NULL(grid->get_cell_nnc_info1(8));
 
     // Cell 5:
     {
-        const nnc_info_type *nnc_info = rd_grid_get_cell_nnc_info1(grid, 5);
+        const nnc_info_type *nnc_info = grid->get_cell_nnc_info1(5);
         const nnc_vector_type *nnc_vector = nnc_info_iget_vector(nnc_info, 0);
         test_assert_size_t_equal(2, nnc_vector_get_size(nnc_vector));
         test_assert_size_t_equal(6, nnc_vector_iget_grid_index(nnc_vector, 0));
@@ -30,7 +30,7 @@ void verify_simple_nnc(const rd_grid_type *grid) {
 
     // Cell 8:
     {
-        const nnc_info_type *nnc_info = rd_grid_get_cell_nnc_info1(grid, 8);
+        const nnc_info_type *nnc_info = grid->get_cell_nnc_info1(8);
         const nnc_vector_type *nnc_vector = nnc_info_iget_vector(nnc_info, 0);
         test_assert_size_t_equal(1, nnc_vector_get_size(nnc_vector));
         test_assert_size_t_equal(9, nnc_vector_iget_grid_index(nnc_vector, 0));
@@ -40,14 +40,14 @@ void verify_simple_nnc(const rd_grid_type *grid) {
 
 void simple_test() {
     rd_grid_ptr grid0 = make_rectangular_grid(10, 10, 10, 1, 1, 1, NULL);
-    rd_grid_add_self_nnc(grid0.get(), 5, 6, 0);
-    rd_grid_add_self_nnc(grid0.get(), 5, 7, 1);
-    rd_grid_add_self_nnc(grid0.get(), 8, 9, 2);
+    grid0->add_self_nnc(5, 6, 0);
+    grid0->add_self_nnc(5, 7, 1);
+    grid0->add_self_nnc(8, 9, 2);
 
     verify_simple_nnc(grid0.get());
     {
         rd::util::TestArea ta("simple_nnc");
-        rd_grid_fwrite_EGRID2(grid0.get(), "TEST.EGRID", UnitSystem::METRIC);
+        grid0->fwrite_EGRID2("TEST.EGRID", UnitSystem::METRIC);
         rd_grid_ptr grid1 = read_grid("TEST.EGRID");
 
         verify_simple_nnc(grid1.get());
@@ -62,18 +62,18 @@ void overwrite_test() {
      the serialization to disk.
   */
 
-    rd_grid_add_self_nnc(grid0.get(), 1, 2, 0);
-    rd_grid_add_self_nnc(grid0.get(), 1, 3, 1);
-    rd_grid_add_self_nnc(grid0.get(), 1, 4, 2);
+    grid0->add_self_nnc(1, 2, 0);
+    grid0->add_self_nnc(1, 3, 1);
+    grid0->add_self_nnc(1, 4, 2);
 
-    rd_grid_add_self_nnc(grid0.get(), 5, 6, 0);
-    rd_grid_add_self_nnc(grid0.get(), 5, 7, 1);
-    rd_grid_add_self_nnc(grid0.get(), 8, 9, 2);
+    grid0->add_self_nnc(5, 6, 0);
+    grid0->add_self_nnc(5, 7, 1);
+    grid0->add_self_nnc(8, 9, 2);
 
     verify_simple_nnc(grid0.get());
     {
         rd::util::TestArea ta("overwrite");
-        rd_grid_fwrite_EGRID2(grid0.get(), "TEST.EGRID", UnitSystem::METRIC);
+        grid0->fwrite_EGRID2("TEST.EGRID", UnitSystem::METRIC);
         rd_grid_ptr grid1 = read_grid("TEST.EGRID");
 
         verify_simple_nnc(grid1.get());
@@ -86,12 +86,12 @@ void list_test() {
     const std::vector<size_t> g2 = {6, 7, 9};
 
     for (size_t i = 0; i < g1.size(); i++)
-        rd_grid_add_self_nnc(grid0.get(), g1[i], g2[i], i);
+        grid0->add_self_nnc(g1[i], g2[i], i);
 
     verify_simple_nnc(grid0.get());
     {
         rd::util::TestArea ta("list_test");
-        rd_grid_fwrite_EGRID2(grid0.get(), "TEST.EGRID", UnitSystem::METRIC);
+        grid0->fwrite_EGRID2("TEST.EGRID", UnitSystem::METRIC);
         rd_grid_ptr grid1 = read_grid("TEST.EGRID");
 
         verify_simple_nnc(grid1.get());

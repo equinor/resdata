@@ -24,11 +24,11 @@ void test_list(size_t volume, size_t nactive, rd_region_type *region) {
 
 void test_slice(rd_grid_type *grid) {
     // The region selection API takes int index ranges
-    int nx = static_cast<int>(rd_grid_get_nx(grid));
-    int ny = static_cast<int>(rd_grid_get_ny(grid));
-    int nz = static_cast<int>(rd_grid_get_nz(grid));
-    size_t nactive = rd_grid_get_nactive(grid);
-    size_t global_size = rd_grid_get_global_size(grid);
+    int nx = static_cast<int>(grid->get_nx());
+    int ny = static_cast<int>(grid->get_ny());
+    int nz = static_cast<int>(grid->get_nz());
+    size_t nactive = grid->get_nactive();
+    size_t global_size = grid->get_global_size();
     rd_region_type *region = rd_region_alloc(grid, false);
 
     rd_region_select_i1i2(region, 0, nx - 1);

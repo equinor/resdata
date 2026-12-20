@@ -73,7 +73,7 @@ void write_subsidence_restart(
 
 TEST_CASE_METHOD(Tmpdir, "Geertsma kernel single cell") {
     auto grid = make_rectangular_grid(1, 1, 1, 50.0, 50.0, 50.0, nullptr);
-    const size_t size = rd_grid_get_active_size(grid.get());
+    const size_t size = grid->get_active_size();
 
     auto init_path = dirname / "TEST.INIT";
     auto unrst_path = dirname / "TEST.UNRST";
@@ -127,7 +127,7 @@ TEST_CASE_METHOD(Tmpdir, "Geertsma kernel two source points two vintages") {
     auto init_path = dirname / "TEST.INIT";
     auto unrst_path = dirname / "TEST.UNRST";
 
-    write_subsidence_init(init_path, rd_grid_get_active_size(grid.get()));
+    write_subsidence_init(init_path, grid->get_active_size());
     write_subsidence_restart(unrst_path, std::vector<float>{1.0f, 10.0f},
                              std::vector<float>{10.0f, 20.0f});
 
@@ -172,7 +172,7 @@ TEST_CASE_METHOD(Tmpdir, "Geertsma kernel with seabed") {
     auto init_path = dirname / "TEST.INIT";
     auto unrst_path = dirname / "TEST.UNRST";
 
-    write_subsidence_init(init_path, rd_grid_get_active_size(grid.get()));
+    write_subsidence_init(init_path, grid->get_active_size());
     write_subsidence_restart(unrst_path, std::vector<float>{1.0f});
 
     std::unique_ptr<rd::File> init = rd::File::open(init_path.string());
@@ -205,7 +205,7 @@ TEST_CASE_METHOD(Tmpdir,
     auto init_path = dirname / "TEST.INIT";
     auto unrst_path = dirname / "TEST.UNRST";
 
-    write_subsidence_init(init_path, rd_grid_get_active_size(grid.get()));
+    write_subsidence_init(init_path, grid->get_active_size());
     write_subsidence_restart(unrst_path, std::vector<float>{1.0f, 10.0f},
                              std::vector<float>{10.0f, 20.0f},
                              std::vector<float>{1e5f, 1e5f},
@@ -248,7 +248,7 @@ TEST_CASE_METHOD(Tmpdir, "Subsidence survey validation") {
     auto init_path = dirname / "TEST.INIT";
     auto unrst_path = dirname / "TEST.UNRST";
 
-    write_subsidence_init(init_path, rd_grid_get_active_size(grid.get()));
+    write_subsidence_init(init_path, grid->get_active_size());
     write_subsidence_restart(unrst_path, std::vector<float>{1.0f, 10.0f},
                              std::vector<float>{10.0f, 20.0f},
                              std::vector<float>{1e5f, 1e5f},
