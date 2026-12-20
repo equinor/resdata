@@ -52,6 +52,11 @@ public:
     [[nodiscard]] rd::KW *get_kw(const std::string &kw, size_t ith) const {
         return global_view->get_kw(kw, ith);
     }
+    /** Frees the loaded data of the ith occurence of @kw; see
+        FileView::unload_kw(). */
+    void unload_kw(const std::string &kw, size_t ith) const {
+        global_view->unload_kw(kw, ith);
+    }
     /** The total number of rd_kws in the File. */
     [[nodiscard]] size_t size() const { return global_view->size(); }
 

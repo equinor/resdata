@@ -245,5 +245,10 @@ public:
                                           std::istream &istream);
 
     void clear();
+
+    /** Frees the loaded data of the @ith keyword named @kw. Any pointer
+        returned earlier by get_kw() for it is invalidated; the keyword is
+        read from file again by the next get_kw(). */
+    void unload_kw(const std::string &kw, size_t ith);
 };
 } // namespace rd

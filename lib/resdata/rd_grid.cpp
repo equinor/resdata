@@ -2196,12 +2196,12 @@ static rd_grid_ptr alloc_EGRID(const char *grid_file, bool apply_mapaxes) {
     return alloc_EGRID_all_grids(grid_file, apply_mapaxes);
 }
 
-static rd_grid_ptr alloc_GRID_data__(rd::Grid *global_grid, size_t num_coords,
+static rd_grid_ptr alloc_GRID_data__(rd::Grid *global_grid,
                                      UnitSystem unit_system, int dualp_flag,
                                      bool apply_mapaxes, size_t nx, size_t ny,
-                                     size_t nz, size_t grid_nr, int coords_size,
-                                     const int **coords, const float **corners,
-                                     const float *mapaxes) {
+                                     size_t nz, size_t grid_nr,
+                                     const rd::File *rd_file, size_t num_coords,
+                                     size_t cell_offset, const float *mapaxes) {
     if (dualp_flag != FILEHEAD_SINGLE_POROSITY)
         nz = nz / 2;
 
@@ -2213,8 +2213,38 @@ static rd_grid_ptr alloc_GRID_data__(rd::Grid *global_grid, size_t num_coords,
         if (mapaxes != NULL)
             init_mapaxes(grid.get(), apply_mapaxes, mapaxes);
 
-        for (size_t i = 0; i < num_coords; i++)
-            set_cell_GRID(grid.get(), coords_size, coords[i], corners[i]);
+        // Each cell is copied out of the file and its keywords are unloaded
+        // again, so that the file never holds more than one cell at a time.
+        int coords_size = -1;
+        for (size_t index = 0; index < num_coords; index++) {
+            const rd::KW *coords_kw =
+                rd_file->get_kw(COORDS_KW, index + cell_offset);
+            const rd::KW *corners_kw =
+                rd_file->get_kw(CORNERS_KW, index + cell_offset);
+
+            if (coords_kw->size() != 4 && coords_kw->size() != 5 &&
+                coords_kw->size() != 7)
+                throw std::invalid_argument(
+                    fmt::format("Invalid size of COORDS keyword = {}, expected "
+                                "4, 5 or 7",
+                                coords_kw->size()));
+            if (coords_size != -1 &&
+                static_cast<size_t>(coords_size) != coords_kw->size())
+                throw std::invalid_argument(
+                    "COORDS keywords of different sizes in GRID file");
+            if (corners_kw->size() != 24)
+                throw std::invalid_argument(
+                    fmt::format("Invalid size of CORNERS keyword = {}, "
+                                "expected 24",
+                                corners_kw->size()));
+            coords_size = rd::kw_get_size(coords_kw);
+
+            set_cell_GRID(grid.get(), coords_size,
+                          coords_kw->get_vector<int>().data(),
+                          corners_kw->get_vector<float>().data());
+            rd_file->unload_kw(COORDS_KW, index + cell_offset);
+            rd_file->unload_kw(CORNERS_KW, index + cell_offset);
+        }
 
         init_coarse_cells(grid.get());
         grid->update_active_index();
@@ -2345,45 +2375,13 @@ static rd_grid_ptr alloc_GRID__(rd::Grid *global_grid, const rd::File *rd_file,
             num_coords = num_coords_kw;
     }
 
-    // 3: Fetching the main chunk of cell data from the COORDS and
-    //    CORNERS keywords.
-    int coords_size = -1;
-
-    std::vector<const int *> coords(num_coords);
-    std::vector<const float *> corners(num_coords);
-
-    for (size_t index = 0; index < num_coords; index++) {
-        const rd::KW *coords_kw =
-            rd_file->get_kw(COORDS_KW, index + cell_offset);
-        const rd::KW *corners_kw =
-            rd_file->get_kw(CORNERS_KW, index + cell_offset);
-
-        if (coords_kw->size() != 4 && coords_kw->size() != 5 &&
-            coords_kw->size() != 7)
-            throw std::invalid_argument(
-                fmt::format("Invalid size of COORDS keyword = {}, expected "
-                            "4, 5 or 7",
-                            coords_kw->size()));
-        if (coords_size != -1 &&
-            static_cast<size_t>(coords_size) != coords_kw->size())
-            throw std::invalid_argument(
-                "COORDS keywords of different sizes in GRID file");
-        if (corners_kw->size() != 24)
-            throw std::invalid_argument(
-                fmt::format("Invalid size of CORNERS keyword = {}, expected "
-                            "24",
-                            corners_kw->size()));
-
-        coords[index] = coords_kw->get_vector<int>().data();
-        corners[index] = corners_kw->get_vector<float>().data();
-        coords_size = rd::kw_get_size(coords_kw);
-    }
-    // Create the grid:
-    auto grid = alloc_GRID_data__(
-        global_grid, num_coords, unit_system, dualp_flag, apply_mapaxes,
-        static_cast<size_t>(nx), static_cast<size_t>(ny),
-        static_cast<size_t>(nz), grid_nr, coords_size, coords.data(),
-        corners.data(), mapaxes_data);
+    // 3: The main chunk of cell data is read from the COORDS and CORNERS
+    //    keywords, one cell at a time.
+    auto grid =
+        alloc_GRID_data__(global_grid, unit_system, dualp_flag, apply_mapaxes,
+                          static_cast<size_t>(nx), static_cast<size_t>(ny),
+                          static_cast<size_t>(nz), grid_nr, rd_file, num_coords,
+                          cell_offset, mapaxes_data);
 
     if (grid_nr > 0)
         set_lgr_name_GRID(grid.get(), rd_file, grid_nr);

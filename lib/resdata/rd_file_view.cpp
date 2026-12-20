@@ -400,4 +400,11 @@ void FileView::clear() {
         file_kw->clear();
     }
 }
+
+void FileView::unload_kw(const std::string &kw, size_t ith) {
+    auto file_kw = get_file_kw(kw, ith);
+    if (auto *rd_kw = file_kw->get_kw_ptr())
+        context->inv_map.erase(rd_kw);
+    file_kw->clear();
+}
 } // namespace rd
