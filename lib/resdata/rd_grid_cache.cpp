@@ -18,7 +18,7 @@
 */
 
 namespace rd {
-grid_cache::grid_cache(rd_grid_type *grid) : grid(grid) {
+grid_cache::grid_cache(rd::Grid *grid) : grid(grid) {
     size_t active_size = this->grid->get_active_size();
     for (size_t active_index = 0; active_index < active_size; active_index++) {
         double x, y, z;

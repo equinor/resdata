@@ -10,9 +10,9 @@ int main(int argc, char **argv) {
     int num_lgr = grid->get_num_lgr();
     int lgr_index;
     for (lgr_index = 0; lgr_index < num_lgr; lgr_index++) {
-        rd_grid_type *lgr_from_index = grid->iget_lgr(lgr_index);
+        rd::Grid *lgr_from_index = grid->iget_lgr(lgr_index);
         int lgr_nr = lgr_from_index->get_lgr_nr();
-        rd_grid_type *lgr_from_nr = grid->get_lgr_from_lgr_nr(lgr_nr);
+        rd::Grid *lgr_from_nr = grid->get_lgr_from_lgr_nr(lgr_nr);
 
         test_assert_ptr_equal(lgr_from_index, lgr_from_nr);
 

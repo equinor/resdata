@@ -14,7 +14,7 @@
 #include <resdata/rd_kw.hpp>
 #include <resdata/rd_type.hpp>
 
-static void rd_grid_fwrite_depth(rd_grid_type *grid, ERT::FortIO &init_file,
+static void rd_grid_fwrite_depth(rd::Grid *grid, ERT::FortIO &init_file,
                                  UnitSystem output_unit) {
     rd::KW depth_kw{"DEPTH", grid->get_nactive(), RD_FLOAT};
     {
@@ -27,7 +27,7 @@ static void rd_grid_fwrite_depth(rd_grid_type *grid, ERT::FortIO &init_file,
     depth_kw.fwrite(init_file);
 }
 
-void test_write_depth(rd_grid_type *grid) {
+void test_write_depth(rd::Grid *grid) {
     rd::util::TestArea ta("write_depth");
     {
         ERT::FortIO init_file("INIT", std::ios_base::out);
@@ -45,8 +45,7 @@ void test_write_depth(rd_grid_type *grid) {
     }
 }
 
-static void rd_grid_fwrite_dims(const rd_grid_type *grid,
-                                ERT::FortIO &init_file,
+static void rd_grid_fwrite_dims(const rd::Grid *grid, ERT::FortIO &init_file,
                                 UnitSystem output_unit) {
     rd::KW dx{"DX", grid->get_nactive(), RD_FLOAT};
     rd::KW dy{"DY", grid->get_nactive(), RD_FLOAT};
@@ -79,7 +78,7 @@ static void rd_grid_fwrite_dims(const rd_grid_type *grid,
     dz.fwrite(init_file);
 }
 
-void test_write_dims(const rd_grid_type *grid) {
+void test_write_dims(const rd::Grid *grid) {
     rd::util::TestArea ta("write_dims");
     {
         ERT::FortIO init_file("INIT", std::ios_base::out);

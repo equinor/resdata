@@ -421,7 +421,7 @@ PYBIND11_MODULE(well, m) {
         .def(py::init([](py::handle grid, std::optional<py::handle> rst_file,
                          bool load_segment_information) {
                  auto self =
-                     std::make_unique<WellInfo>(from_cwrap<rd_grid_type>(grid));
+                     std::make_unique<WellInfo>(from_cwrap<rd::Grid>(grid));
                  if (rst_file.has_value()) {
                      if (py::isinstance<py::list>(*rst_file))
                          for (auto item : py::cast<py::list>(*rst_file))

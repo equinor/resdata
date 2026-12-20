@@ -25,7 +25,7 @@ PYBIND11_MODULE(_grav, m) {
     });
 
     m.def("_alloc", [](py::handle grid, rd::File *init_file_ptr) -> py::object {
-        auto *grid_ptr = from_cwrap<rd_grid_type>(grid);
+        auto *grid_ptr = from_cwrap<rd::Grid>(grid);
 
         auto *grav = rd_grav_alloc(grid_ptr, init_file_ptr);
 

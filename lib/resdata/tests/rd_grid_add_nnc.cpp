@@ -12,7 +12,7 @@
 #include <resdata/nnc_vector.hpp>
 #include <resdata/rd_util.hpp>
 
-void verify_simple_nnc(const rd_grid_type *grid) {
+void verify_simple_nnc(const rd::Grid *grid) {
     test_assert_not_NULL(grid->get_cell_nnc_info1(5));
     test_assert_not_NULL(grid->get_cell_nnc_info1(8));
 

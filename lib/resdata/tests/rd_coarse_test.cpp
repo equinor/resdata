@@ -16,7 +16,7 @@
 
 namespace fs = std::filesystem;
 
-void test_coarse_cell(const rd_grid_type *grid, rd_coarse_cell_type *cell) {
+void test_coarse_cell(const rd::Grid *grid, rd_coarse_cell_type *cell) {
     const auto &ijk = rd_coarse_cell_get_box(cell);
     std::optional<size_t> prev_active;
 

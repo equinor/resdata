@@ -35,7 +35,7 @@ TEST_CASE_METHOD(Tmpdir, "Load EGRID with a single LGR", "[unittest]") {
             REQUIRE(grid->get_num_lgr() == 1);
             REQUIRE(grid->has_lgr("LGR1"));
 
-            rd_grid_type *lgr = grid->get_lgr("LGR1");
+            rd::Grid *lgr = grid->get_lgr("LGR1");
             REQUIRE(lgr != nullptr);
             REQUIRE(lgr->get_nx() == 2);
             REQUIRE(lgr->get_ny() == 2);
@@ -237,8 +237,8 @@ TEST_CASE_METHOD(Tmpdir, "LGR name lookup functions", "[unittest]") {
             for (size_t i = 0; i < num_lgr; ++i) {
                 const char *lgr_name = grid->iget_lgr_name(i);
                 REQUIRE(lgr_name != nullptr);
-                rd_grid_type *by_index = grid->iget_lgr(i);
-                rd_grid_type *by_name = grid->get_lgr(lgr_name);
+                rd::Grid *by_index = grid->iget_lgr(i);
+                rd::Grid *by_name = grid->get_lgr(lgr_name);
                 REQUIRE(by_index != nullptr);
                 REQUIRE(by_index == by_name);
             }
@@ -498,7 +498,7 @@ TEST_CASE_METHOD(Tmpdir, "Load EGRID with amalgamated NNCs between two LGRs",
     }
 }
 
-bool is_hosted_by(const rd_grid_type *parent, const rd_grid_type *child) {
+bool is_hosted_by(const rd::Grid *parent, const rd::Grid *child) {
     const size_t n = parent->get_global_size();
     for (size_t i = 0; i < n; ++i)
         if (parent->get_cell_lgr1(i) == child)
@@ -520,7 +520,7 @@ TEST_CASE_METHOD(Tmpdir, "Fetching lgr by name and index") {
         }
 
         WHEN("Calling rd_grid_iget_lgr") {
-            rd_grid_type *expected = grid->iget_lgr(0);
+            rd::Grid *expected = grid->iget_lgr(0);
             REQUIRE(expected != nullptr);
 
             THEN("It returns the same as get_lgr with its name") {
@@ -559,7 +559,7 @@ TEST_CASE_METHOD(Tmpdir, "Fetching lgr by name and index") {
                                                0, "LGR1");
         REQUIRE(grid != nullptr);
 
-        const rd_grid_type *lgr = grid->get_lgr("LGR1");
+        const rd::Grid *lgr = grid->get_lgr("LGR1");
         REQUIRE(lgr != nullptr);
 
         THEN("The LGR is hosted by the main grid") {
@@ -574,7 +574,7 @@ TEST_CASE_METHOD(Tmpdir, "Fetching lgr by name and index") {
         REQUIRE(grid != nullptr);
         REQUIRE(grid->has_lgr("LGR1"));
 
-        const rd_grid_type *lgr = grid->get_lgr("LGR1");
+        const rd::Grid *lgr = grid->get_lgr("LGR1");
 
         THEN("The LGR is hosted by the main grid") {
             REQUIRE(is_hosted_by(grid.get(), lgr));
@@ -590,8 +590,8 @@ TEST_CASE_METHOD(Tmpdir, "Fetching lgr by name and index") {
         REQUIRE(grid->has_lgr("OUTER"));
         REQUIRE(grid->has_lgr("INNER"));
 
-        const rd_grid_type *outer = grid->get_lgr("OUTER");
-        const rd_grid_type *inner = grid->get_lgr("INNER");
+        const rd::Grid *outer = grid->get_lgr("OUTER");
+        const rd::Grid *inner = grid->get_lgr("INNER");
 
         THEN("OUTER (LGR_PARENT_KW empty) is hosted by the main grid") {
             REQUIRE(is_hosted_by(grid.get(), outer));
@@ -617,7 +617,7 @@ TEST_CASE_METHOD(Tmpdir, "Fetching lgr by name and index") {
             REQUIRE(grid->has_lgr(name.c_str()));
         }
 
-        const rd_grid_type *lgr = grid->iget_lgr(0);
+        const rd::Grid *lgr = grid->iget_lgr(0);
         REQUIRE(lgr != nullptr);
 
         THEN("The LGR is hosted by the main grid") {
@@ -641,7 +641,7 @@ TEST_CASE_METHOD(Tmpdir, "Fetching lgr by name and index") {
         auto grid = load_grid_file_with_lgr_parent(filename, "LGR1", "");
         REQUIRE(grid != nullptr);
 
-        const rd_grid_type *lgr = grid->get_lgr("LGR1");
+        const rd::Grid *lgr = grid->get_lgr("LGR1");
         REQUIRE(lgr != nullptr);
 
         THEN("The LGR is hosted by the main grid (empty parent ignored)") {
@@ -655,7 +655,7 @@ TEST_CASE_METHOD(Tmpdir, "Fetching lgr by name and index") {
             load_grid_file_with_lgr_parent(filename, "LGR1", GLOBAL_STRING);
         REQUIRE(grid != nullptr);
 
-        const rd_grid_type *lgr = grid->get_lgr("LGR1");
+        const rd::Grid *lgr = grid->get_lgr("LGR1");
         REQUIRE(lgr != nullptr);
 
         THEN("'GLOBAL' is treated like an empty parent: hosted by main grid") {
@@ -670,8 +670,8 @@ TEST_CASE_METHOD(Tmpdir, "Fetching lgr by name and index") {
         REQUIRE(grid->has_lgr("OUTER"));
         REQUIRE(grid->has_lgr("INNER"));
 
-        const rd_grid_type *outer = grid->get_lgr("OUTER");
-        const rd_grid_type *inner = grid->get_lgr("INNER");
+        const rd::Grid *outer = grid->get_lgr("OUTER");
+        const rd::Grid *inner = grid->get_lgr("INNER");
 
         THEN("OUTER (LGR_KW size 1) is hosted by the main grid") {
             REQUIRE(is_hosted_by(grid.get(), outer));

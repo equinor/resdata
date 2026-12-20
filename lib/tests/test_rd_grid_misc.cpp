@@ -41,8 +41,8 @@ TEST_CASE_METHOD(Tmpdir, "Test grid file I/O", "[unittest]") {
             auto filename = (dirname / "TEST3.EGRID");
             grid->fwrite_EGRID2(filename.string().c_str(), UnitSystem::METRIC);
 
-            auto loaded = rd_grid_ptr(
-                rd_grid_load_case(filename.string().c_str()), &rd_grid_free);
+            auto loaded =
+                rd_grid_ptr(rd_grid_load_case(filename.string().c_str()));
             REQUIRE(loaded != nullptr);
             REQUIRE(grid->compare(loaded.get(), false, false, false));
         }

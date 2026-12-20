@@ -175,7 +175,7 @@ void WellState::add_global_connections(rd::FileView *rst_view, size_t well_nr) {
     add_connections(rst_view, RD_GRID_GLOBAL_GRID, 0, well_nr);
 }
 
-void WellState::add_LGR_connections(const rd_grid_type *grid,
+void WellState::add_LGR_connections(const rd::Grid *grid,
                                     rd::FileView *file_view) {
     // Go through all the LGRs and add connections; both in the bulk
     // grid and as wellhead.
@@ -198,8 +198,8 @@ void WellState::add_LGR_connections(const rd_grid_type *grid,
     }
 }
 
-void WellState::add_connections(const rd_grid_type *grid,
-                                rd::FileView *rst_view, size_t well_nr) {
+void WellState::add_connections(const rd::Grid *grid, rd::FileView *rst_view,
+                                size_t well_nr) {
 
     add_global_connections(rst_view, well_nr);
     add_LGR_connections(grid, rst_view);
@@ -243,9 +243,10 @@ bool WellState::add_MSW(rd::FileView *rst_view, size_t well_nr,
     return false;
 }
 
-std::shared_ptr<WellState> WellState::read_wells_in_restart(
-    rd::FileView *file_view, const rd_grid_type *grid, int report_nr,
-    size_t global_well_nr, bool load_segment_information) {
+std::shared_ptr<WellState>
+WellState::read_wells_in_restart(rd::FileView *file_view, const rd::Grid *grid,
+                                 int report_nr, size_t global_well_nr,
+                                 bool load_segment_information) {
     if (file_view->has_kw(IWEL_KW)) {
         auto global_header = RSTHead::read(file_view, -1);
         const rd::KW *global_iwel_kw = file_view->get_kw(IWEL_KW, 0);

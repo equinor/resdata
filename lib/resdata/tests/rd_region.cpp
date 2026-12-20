@@ -22,7 +22,7 @@ void test_list(size_t volume, size_t nactive, rd_region_type *region) {
     }
 }
 
-void test_slice(rd_grid_type *grid) {
+void test_slice(rd::Grid *grid) {
     // The region selection API takes int index ranges
     int nx = static_cast<int>(grid->get_nx());
     int ny = static_cast<int>(grid->get_ny());

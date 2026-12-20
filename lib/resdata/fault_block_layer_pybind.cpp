@@ -40,7 +40,7 @@ PYBIND11_MODULE(_fault_block_layer, m) {
         "_alloc",
         [](py::handle grid, size_t k) {
             return to_capsule(
-                fault_block_layer_alloc(from_cwrap<rd_grid_type>(grid), k));
+                fault_block_layer_alloc(from_cwrap<rd::Grid>(grid), k));
         },
         py::return_value_policy::reference);
     m.def("_free", [](py::handle self) {

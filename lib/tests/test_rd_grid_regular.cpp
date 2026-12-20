@@ -74,10 +74,8 @@ TEST_CASE("rd_grid_alloc_GRDECL_kw with explicit ACTNUM", "[unittest]") {
     actnum_data[0] = 0;
     rd::KW actnum_kw{ACTNUM_KW, std::move(actnum_data)};
 
-    auto grid =
-        rd_grid_ptr(rd_grid_alloc_GRDECL_kw(nx, ny, nz, &zcorn_kw, &coord_kw,
-                                            &actnum_kw, NULL),
-                    &rd_grid_free);
+    auto grid = rd_grid_ptr(rd_grid_alloc_GRDECL_kw(
+        nx, ny, nz, &zcorn_kw, &coord_kw, &actnum_kw, NULL));
     REQUIRE(grid != nullptr);
     REQUIRE(grid->get_active_size() == size - 1);
 }
@@ -545,10 +543,9 @@ TEST_CASE_METHOD(Tmpdir, "rd_grid_load_case", "[unittest]") {
     write_fegrid_minimal(fegrid_path);
     auto read_fegrid = read_grid(fegrid_path);
 
-    auto load_and_compare = [](const fs::path &case_path,
-                               rd_grid_type *expected) {
-        auto loaded = rd_grid_ptr(rd_grid_load_case(case_path.string().c_str()),
-                                  &rd_grid_free);
+    auto load_and_compare = [](const fs::path &case_path, rd::Grid *expected) {
+        auto loaded =
+            rd_grid_ptr(rd_grid_load_case(case_path.string().c_str()));
         REQUIRE(loaded != nullptr);
         REQUIRE(loaded->compare(expected, true, true, true));
     };

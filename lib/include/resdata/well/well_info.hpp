@@ -167,12 +167,12 @@
 class WellInfo {
     std::map<std::string, std::shared_ptr<WellTimeLine>> wells;
     std::vector<std::string> well_names; /* A list of all the well names. */
-    const rd_grid_type *grid;
+    const rd::Grid *grid;
 
 public:
     /** The grid pointer is currently not used; but the intention is to use
        it to resolve lgr names. */
-    explicit WellInfo(const rd_grid_type *grid) : grid(grid) {};
+    explicit WellInfo(const rd::Grid *grid) : grid(grid) {};
     [[nodiscard]] bool has_well(const std::string &well_name) const {
         return wells.find(well_name) != wells.end();
     }

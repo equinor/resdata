@@ -4,7 +4,7 @@
 
 #include <resdata/rd_grid.hpp>
 
-void test_layer(rd_grid_type *grid) {
+void test_layer(rd::Grid *grid) {
     size_t g;
 
     for (g = 0; g < grid->get_global_size(); g += 25) {
