@@ -15,7 +15,7 @@ typedef struct rd_grav_survey_struct rd_grav_survey_type;
 
 void rd_grav_free(rd_grav_type *rd_grav_config);
 
-rd_grav_type *rd_grav_alloc(rd_grid_type *rd_grid, const rd::File *init_file);
+rd_grav_type *rd_grav_alloc(rd::Grid *rd_grid, const rd::File *init_file);
 
 rd_grav_survey_type *rd_grav_add_survey_FIP(rd_grav_type *grav,
                                             const std::string &name,

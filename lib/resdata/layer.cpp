@@ -637,8 +637,7 @@ size_t layer_count_equal(const layer_type *layer, int value) {
     return num_equal;
 }
 
-void layer_update_active(layer_type *layer, const rd_grid_type *grid,
-                         size_t k) {
+void layer_update_active(layer_type *layer, const rd::Grid *grid, size_t k) {
     for (size_t j = 0; j < grid->get_ny(); j++) {
         for (size_t i = 0; i < grid->get_nx(); i++) {
             Cell &cell = layer->interior_cell(i, j);

@@ -556,7 +556,7 @@ static double rd_grav_survey_eval(const rd_grav_survey_type *base_survey,
    all surveys have been added.
 */
 
-rd_grav_type *rd_grav_alloc(rd_grid_type *rd_grid, const rd::File *init_file) {
+rd_grav_type *rd_grav_alloc(rd::Grid *rd_grid, const rd::File *init_file) {
     std::unique_ptr<rd_grav_type, decltype(&rd_grav_free)> rd_grav{
         new rd_grav_type(), &rd_grav_free};
 

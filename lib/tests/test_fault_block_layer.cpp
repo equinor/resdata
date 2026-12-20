@@ -14,7 +14,7 @@ static rd_grid_ptr make_grid(size_t nx, size_t ny, size_t nz) {
 
 static std::unique_ptr<fault_block_layer_type,
                        decltype(&fault_block_layer_free)>
-make_fb_layer(rd_grid_type *grid, size_t k) {
+make_fb_layer(rd::Grid *grid, size_t k) {
     return {fault_block_layer_alloc(grid, k), fault_block_layer_free};
 }
 

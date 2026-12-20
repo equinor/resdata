@@ -133,7 +133,7 @@ class WellState {
     void add_connections(rd::FileView *rst_view, const std::string &grid_name,
                          size_t grid_nr, size_t well_nr);
     void add_global_connections(rd::FileView *rst_view, size_t well_nr);
-    void add_LGR_connections(const rd_grid_type *grid, rd::FileView *file_view);
+    void add_LGR_connections(const rd::Grid *grid, rd::FileView *file_view);
     std::shared_ptr<WellConnection> get_wellhead(const std::string &grid_name) {
         const auto it = name_wellhead.find(grid_name);
         return it != name_wellhead.end() ? it->second : nullptr;
@@ -188,13 +188,13 @@ public:
     [[nodiscard]] bool has_global_connections() const {
         return has_grid_connections(RD_GRID_GLOBAL_GRID);
     }
-    void add_connections(const rd_grid_type *grid, rd::FileView *rst_view,
+    void add_connections(const rd::Grid *grid, rd::FileView *rst_view,
                          size_t well_nr);
     bool add_MSW(rd::FileView *rst_view, size_t well_nr,
                  bool load_segment_information);
 
     static std::shared_ptr<WellState>
-    read_wells_in_restart(rd::FileView *file_view, const rd_grid_type *grid,
+    read_wells_in_restart(rd::FileView *file_view, const rd::Grid *grid,
                           int report_nr, size_t global_well_nr,
                           bool load_segment_information);
     std::vector<std::shared_ptr<WellConnection>> *

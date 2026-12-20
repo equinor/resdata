@@ -203,7 +203,7 @@ static double rd_subsidence_survey_eval_geertsma_rporv(
    all surveys have been added.
 */
 
-rd_subsidence_type *rd_subsidence_alloc(rd_grid_type *rd_grid,
+rd_subsidence_type *rd_subsidence_alloc(rd::Grid *rd_grid,
                                         const rd::File *init_file) {
     auto rd_subsidence = std::make_unique<rd_subsidence_type>();
     rd_subsidence->init_file = init_file;

@@ -5,14 +5,14 @@
 
 #include <resdata/rd_grid.hpp>
 
-void test_invalid(rd_grid_type *grid) {
+void test_invalid(rd::Grid *grid) {
     double x, y, z;
 
     test_assert_throw(grid->get_corner_xyz(10, 10, 11, &x, &y, &z),
                       std::out_of_range);
 }
 
-void test_OK(const rd_grid_type *grid) {
+void test_OK(const rd::Grid *grid) {
     double x, y, z;
     double x8[8];
     double y8[8];

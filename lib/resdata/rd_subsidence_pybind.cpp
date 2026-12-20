@@ -22,7 +22,7 @@ PYBIND11_MODULE(_subsidence, m) {
 
     m.def("_alloc", [](py::handle grid, rd::File *init_file) -> py::object {
         auto *subsidence =
-            rd_subsidence_alloc(from_cwrap<rd_grid_type>(grid), init_file);
+            rd_subsidence_alloc(from_cwrap<rd::Grid>(grid), init_file);
 
         return to_capsule(subsidence);
     });

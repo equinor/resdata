@@ -68,90 +68,84 @@ PYBIND11_MODULE(_grid, m) {
         "_get_numbered_lgr",
         [](py::handle self, size_t lgr_nr) {
             return to_capsule(
-                from_cwrap<rd_grid_type>(self)->get_lgr_from_lgr_nr(lgr_nr));
+                from_cwrap<rd::Grid>(self)->get_lgr_from_lgr_nr(lgr_nr));
         },
         py::return_value_policy::reference);
     m.def(
         "_get_named_lgr",
         [](py::handle self, std::string lgr_name) {
             return to_capsule(
-                from_cwrap<rd_grid_type>(self)->get_lgr(lgr_name.c_str()));
+                from_cwrap<rd::Grid>(self)->get_lgr(lgr_name.c_str()));
         },
         py::return_value_policy::reference);
     m.def(
         "_get_cell_lgr",
         [](py::handle self, size_t index) {
-            return to_capsule(
-                from_cwrap<rd_grid_type>(self)->get_cell_lgr1(index));
+            return to_capsule(from_cwrap<rd::Grid>(self)->get_cell_lgr1(index));
         },
         py::return_value_policy::reference);
     m.def("_num_coarse_groups", [](py::handle self) {
-        return from_cwrap<rd_grid_type>(self)->get_num_coarse_groups();
+        return from_cwrap<rd::Grid>(self)->get_num_coarse_groups();
     });
     m.def("_in_coarse_group1", [](py::handle self, size_t index) {
-        return from_cwrap<rd_grid_type>(self)->cell_in_coarse_group1(index);
+        return from_cwrap<rd::Grid>(self)->cell_in_coarse_group1(index);
     });
-    m.def("_free", [](py::handle self) {
-        rd_grid_free(from_cwrap<rd_grid_type>(self));
-    });
-    m.def("_get_nx", [](py::handle self) {
-        return from_cwrap<rd_grid_type>(self)->get_nx();
-    });
-    m.def("_get_ny", [](py::handle self) {
-        return from_cwrap<rd_grid_type>(self)->get_ny();
-    });
-    m.def("_get_nz", [](py::handle self) {
-        return from_cwrap<rd_grid_type>(self)->get_nz();
-    });
+    m.def("_free", [](py::handle self) { delete from_cwrap<rd::Grid>(self); });
+    m.def("_get_nx",
+          [](py::handle self) { return from_cwrap<rd::Grid>(self)->get_nx(); });
+    m.def("_get_ny",
+          [](py::handle self) { return from_cwrap<rd::Grid>(self)->get_ny(); });
+    m.def("_get_nz",
+          [](py::handle self) { return from_cwrap<rd::Grid>(self)->get_nz(); });
     m.def("_get_global_size", [](py::handle self) {
-        return from_cwrap<rd_grid_type>(self)->get_global_size();
+        return from_cwrap<rd::Grid>(self)->get_global_size();
     });
     m.def("_get_active", [](py::handle self) {
-        return from_cwrap<rd_grid_type>(self)->get_active_size();
+        return from_cwrap<rd::Grid>(self)->get_active_size();
     });
     m.def("_get_active_fracture", [](py::handle self) {
-        return from_cwrap<rd_grid_type>(self)->get_nactive_fracture();
+        return from_cwrap<rd::Grid>(self)->get_nactive_fracture();
     });
     m.def("_get_name", [](py::handle self) {
-        return from_cwrap<rd_grid_type>(self)->get_name();
+        return from_cwrap<rd::Grid>(self)->get_name();
     });
     m.def("_ijk_valid", [](py::handle self, size_t i, size_t j, size_t k) {
-        return from_cwrap<rd_grid_type>(self)->ijk_valid(i, j, k);
+        return from_cwrap<rd::Grid>(self)->ijk_valid(i, j, k);
     });
     m.def("_get_global_index3",
           [](py::handle self, size_t i, size_t j, size_t k) {
-              return from_cwrap<rd_grid_type>(self)->get_global_index3(i, j, k);
+              return from_cwrap<rd::Grid>(self)->get_global_index3(i, j, k);
           });
     /* The Python API documents -1 for an inactive cell. */
     m.def("_get_active_index1", [](py::handle self, size_t index) {
         auto active_index =
-            from_cwrap<rd_grid_type>(self)->get_active_index1(index);
+            from_cwrap<rd::Grid>(self)->get_active_index1(index);
         return active_index ? static_cast<int64_t>(*active_index) : -1;
     });
     /* The Python API documents -1 for a cell without an active fracture. */
     m.def("_get_active_fracture_index1", [](py::handle self, size_t index) {
         auto fracture_index =
-            from_cwrap<rd_grid_type>(self)->get_active_fracture_index1(index);
+            from_cwrap<rd::Grid>(self)->get_active_fracture_index1(index);
         return fracture_index ? static_cast<int64_t>(*fracture_index) : -1;
     });
     m.def("_get_global_index1A", [](py::handle self, size_t index) {
-        return from_cwrap<rd_grid_type>(self)->get_global_index1A(index);
+        return from_cwrap<rd::Grid>(self)->get_global_index1A(index);
     });
     m.def("_get_global_index1F", [](py::handle self, size_t index) {
-        return from_cwrap<rd_grid_type>(self)->get_global_index1F(index);
+        return from_cwrap<rd::Grid>(self)->get_global_index1F(index);
     });
     m.def("_get_ijk1", [](py::handle self, size_t index) {
         size_t i = 0;
         size_t j = 0;
         size_t k = 0;
-        from_cwrap<rd_grid_type>(self)->get_ijk1(index, &i, &j, &k);
+        from_cwrap<rd::Grid>(self)->get_ijk1(index, &i, &j, &k);
         return std::make_tuple(i, j, k);
     });
     m.def("_get_xyz1", [](py::handle self, size_t index) {
         double x = 0;
         double y = 0;
         double z = 0;
-        from_cwrap<rd_grid_type>(self)->get_xyz1(index, &x, &y, &z);
+        from_cwrap<rd::Grid>(self)->get_xyz1(index, &x, &y, &z);
         return std::make_tuple(x, y, z);
     });
     m.def("_get_cell_corner_xyz1",
@@ -159,22 +153,21 @@ PYBIND11_MODULE(_grid, m) {
               double x = 0;
               double y = 0;
               double z = 0;
-              from_cwrap<rd_grid_type>(self)->get_cell_corner_xyz1(
-                  index, corner_nr, &x, &y, &z);
+              from_cwrap<rd::Grid>(self)->get_cell_corner_xyz1(index, corner_nr,
+                                                               &x, &y, &z);
               return std::make_tuple(x, y, z);
           });
     m.def("_get_corner_xyz", [](py::handle self, size_t i, size_t j, size_t k) {
         double x = 0;
         double y = 0;
         double z = 0;
-        from_cwrap<rd_grid_type>(self)->get_corner_xyz(i, j, k, &x, &y, &z);
+        from_cwrap<rd::Grid>(self)->get_corner_xyz(i, j, k, &x, &y, &z);
         return std::make_tuple(x, y, z);
     });
     m.def("_get_ij_xy", [](py::handle self, double x, double y, size_t k) {
         size_t i = 0;
         size_t j = 0;
-        bool ok =
-            from_cwrap<rd_grid_type>(self)->get_ij_from_xy(x, y, k, &i, &j);
+        bool ok = from_cwrap<rd::Grid>(self)->get_ij_from_xy(x, y, k, &i, &j);
         if (!ok)
             throw std::domain_error(fmt::format(
                 "Could not find the point:({:g},{:g}) in layer:{}", x, y, k));
@@ -182,63 +175,62 @@ PYBIND11_MODULE(_grid, m) {
     });
     m.def("_get_ijk_xyz", [](py::handle self, double x, double y, double z,
                              std::optional<size_t> start_index) {
-        return from_cwrap<rd_grid_type>(self)->get_global_index_from_xyz(
+        return from_cwrap<rd::Grid>(self)->get_global_index_from_xyz(
             x, y, z, start_index);
     });
-    m.def("_cell_contains",
-          [](py::handle self, size_t index, double x, double y, double z) {
-              return from_cwrap<rd_grid_type>(self)->cell_contains_xyz1(
-                  index, x, y, z);
-          });
+    m.def("_cell_contains", [](py::handle self, size_t index, double x,
+                               double y, double z) {
+        return from_cwrap<rd::Grid>(self)->cell_contains_xyz1(index, x, y, z);
+    });
     m.def("_cell_regular", [](py::handle self, size_t index) {
-        return from_cwrap<rd_grid_type>(self)->cell_regular1(index);
+        return from_cwrap<rd::Grid>(self)->cell_regular1(index);
     });
     m.def("_num_lgr", [](py::handle self) {
-        return from_cwrap<rd_grid_type>(self)->get_num_lgr();
+        return from_cwrap<rd::Grid>(self)->get_num_lgr();
     });
     m.def("_has_numbered_lgr", [](py::handle self, size_t lgr_nr) {
-        return from_cwrap<rd_grid_type>(self)->has_lgr_nr(lgr_nr);
+        return from_cwrap<rd::Grid>(self)->has_lgr_nr(lgr_nr);
     });
     m.def("_has_named_lgr", [](py::handle self, std::string lgr_name) {
-        return from_cwrap<rd_grid_type>(self)->has_lgr(lgr_name.c_str());
+        return from_cwrap<rd::Grid>(self)->has_lgr(lgr_name.c_str());
     });
     m.def("_grid_value",
           [](py::handle self, py::handle kw, size_t i, size_t j, size_t k) {
-              return from_cwrap<rd_grid_type>(self)->get_property(
+              return from_cwrap<rd::Grid>(self)->get_property(
                   from_cwrap<rd::KW>(kw), i, j, k);
           });
     m.def("_get_cell_volume", [](py::handle self, size_t index) {
-        return from_cwrap<rd_grid_type>(self)->get_cell_volume1(index);
+        return from_cwrap<rd::Grid>(self)->get_cell_volume1(index);
     });
     m.def("_get_cell_thickness", [](py::handle self, size_t index) {
-        return from_cwrap<rd_grid_type>(self)->get_cell_thickness1(index);
+        return from_cwrap<rd::Grid>(self)->get_cell_thickness1(index);
     });
     m.def("_get_cell_dx", [](py::handle self, size_t index) {
-        return from_cwrap<rd_grid_type>(self)->get_cell_dx1(index);
+        return from_cwrap<rd::Grid>(self)->get_cell_dx1(index);
     });
     m.def("_get_cell_dy", [](py::handle self, size_t index) {
-        return from_cwrap<rd_grid_type>(self)->get_cell_dy1(index);
+        return from_cwrap<rd::Grid>(self)->get_cell_dy1(index);
     });
     m.def("_get_depth", [](py::handle self, size_t index) {
-        return from_cwrap<rd_grid_type>(self)->get_cdepth1(index);
+        return from_cwrap<rd::Grid>(self)->get_cdepth1(index);
     });
     m.def("_load_column",
           [](py::handle self, py::handle kw, size_t i, size_t j) {
-              return from_cwrap<rd_grid_type>(self)->get_column_property(
+              return from_cwrap<rd::Grid>(self)->get_column_property(
                   from_cwrap<rd::KW>(kw), i, j);
           });
     m.def("_get_top", [](py::handle self, size_t i, size_t j) {
-        return from_cwrap<rd_grid_type>(self)->get_top2(i, j);
+        return from_cwrap<rd::Grid>(self)->get_top2(i, j);
     });
     m.def("_get_top1A", [](py::handle self, size_t index) {
-        return from_cwrap<rd_grid_type>(self)->get_top1A(index);
+        return from_cwrap<rd::Grid>(self)->get_top1A(index);
     });
     m.def("_get_bottom", [](py::handle self, size_t i, size_t j) {
-        return from_cwrap<rd_grid_type>(self)->get_bottom2(i, j);
+        return from_cwrap<rd::Grid>(self)->get_bottom2(i, j);
     });
     m.def("_locate_depth",
           [](py::handle self, double depth, size_t i, size_t j) -> py::object {
-              auto *grid = from_cwrap<rd_grid_type>(self);
+              auto *grid = from_cwrap<rd::Grid>(self);
               auto result = grid->locate_depth(depth, i, j);
               if (auto *k = std::get_if<size_t>(&result))
                   return py::int_(*k);
@@ -247,38 +239,36 @@ PYBIND11_MODULE(_grid, m) {
               return py::int_(-1) * py::int_(grid->get_nz());
           });
     m.def("_invalid_cell", [](py::handle self, size_t index) {
-        return from_cwrap<rd_grid_type>(self)->cell_invalid1(index);
+        return from_cwrap<rd::Grid>(self)->cell_invalid1(index);
     });
     m.def("_valid_cell", [](py::handle self, size_t index) {
-        return from_cwrap<rd_grid_type>(self)->cell_valid1(index);
+        return from_cwrap<rd::Grid>(self)->cell_valid1(index);
     });
     m.def("_get_distance", [](py::handle self, size_t index1, size_t index2) {
         double dx = 0;
         double dy = 0;
         double dz = 0;
-        from_cwrap<rd_grid_type>(self)->get_distance(index1, index2, &dx, &dy,
-                                                     &dz);
+        from_cwrap<rd::Grid>(self)->get_distance(index1, index2, &dx, &dy, &dz);
         return std::make_tuple(dx, dy, dz);
     });
     m.def("_fwrite_GRID2", [](py::handle self, std::string filename,
                               UnitSystem rd_unit) {
-        from_cwrap<rd_grid_type>(self)->fwrite_GRID2(filename.c_str(), rd_unit);
+        from_cwrap<rd::Grid>(self)->fwrite_GRID2(filename.c_str(), rd_unit);
     });
-    m.def("_fwrite_EGRID2",
-          [](py::handle self, std::string filename, UnitSystem rd_unit) {
-              from_cwrap<rd_grid_type>(self)->fwrite_EGRID2(filename.c_str(),
-                                                            rd_unit);
-          });
+    m.def("_fwrite_EGRID2", [](py::handle self, std::string filename,
+                               UnitSystem rd_unit) {
+        from_cwrap<rd::Grid>(self)->fwrite_EGRID2(filename.c_str(), rd_unit);
+    });
     m.def("_equal", [](py::handle self, py::handle other, bool include_lgr,
                        bool include_nnc, bool verbose) {
-        return from_cwrap<rd_grid_type>(self)->compare(
-            from_cwrap<rd_grid_type>(other), include_lgr, include_nnc, verbose);
+        return from_cwrap<rd::Grid>(self)->compare(
+            from_cwrap<rd::Grid>(other), include_lgr, include_nnc, verbose);
     });
     m.def("_dual_grid", [](py::handle self) {
-        return from_cwrap<rd_grid_type>(self)->dual_grid();
+        return from_cwrap<rd::Grid>(self)->dual_grid();
     });
     m.def("_init_actnum", [](py::handle self) {
-        auto rd_grid = from_cwrap<rd_grid_type>(self);
+        auto rd_grid = from_cwrap<rd::Grid>(self);
         py::ssize_t size = static_cast<py::ssize_t>(rd_grid->get_global_size());
         std::vector<py::ssize_t> shape = {size};
         py::array_t<int> data(shape);
@@ -293,7 +283,7 @@ PYBIND11_MODULE(_grid, m) {
     m.def(
         "_init_actnum_kw",
         [](py::handle self) {
-            auto rd_grid = from_cwrap<rd_grid_type>(self);
+            auto rd_grid = from_cwrap<rd::Grid>(self);
             const size_t size = rd_grid->get_global_size();
             std::unique_ptr<rd::KW> actnum =
                 std::make_unique<rd::KW>("ACTNUM", size, RD_INT);
@@ -304,62 +294,60 @@ PYBIND11_MODULE(_grid, m) {
         py::return_value_policy::reference);
     m.def("_compressed_kw_copy",
           [](py::handle self, py::handle kw_copy, py::handle kw) {
-              from_cwrap<rd_grid_type>(self)->compressed_kw_copy(
+              from_cwrap<rd::Grid>(self)->compressed_kw_copy(
                   from_cwrap<rd::KW>(kw_copy), from_cwrap<rd::KW>(kw));
           });
     m.def("_global_kw_copy",
           [](py::handle self, py::handle kw_copy, py::handle kw) {
-              from_cwrap<rd_grid_type>(self)->global_kw_copy(
+              from_cwrap<rd::Grid>(self)->global_kw_copy(
                   from_cwrap<rd::KW>(kw_copy), from_cwrap<rd::KW>(kw));
           });
     m.def(
         "_create_volume_keyword",
         [](py::handle self, bool active_size) {
-            return to_capsule(from_cwrap<rd_grid_type>(self)
+            return to_capsule(from_cwrap<rd::Grid>(self)
                                   ->alloc_volume_kw(active_size)
                                   .release());
         },
         py::return_value_policy::reference);
     m.def("_use_mapaxes", [](py::handle self) {
-        return from_cwrap<rd_grid_type>(self)->use_mapaxes();
+        return from_cwrap<rd::Grid>(self)->use_mapaxes();
     });
     m.def(
         "_export_coord",
         [](py::handle self) {
             return to_capsule(
-                from_cwrap<rd_grid_type>(self)->alloc_coord_kw().release());
+                from_cwrap<rd::Grid>(self)->alloc_coord_kw().release());
         },
         py::return_value_policy::reference);
     m.def(
         "_export_zcorn",
         [](py::handle self) {
             return to_capsule(
-                from_cwrap<rd_grid_type>(self)->alloc_zcorn_kw().release());
+                from_cwrap<rd::Grid>(self)->alloc_zcorn_kw().release());
         },
         py::return_value_policy::reference);
     m.def(
         "_export_actnum",
         [](py::handle self) {
             return to_capsule(
-                from_cwrap<rd_grid_type>(self)->alloc_actnum_kw().release());
+                from_cwrap<rd::Grid>(self)->alloc_actnum_kw().release());
         },
         py::return_value_policy::reference);
     m.def(
         "_export_mapaxes",
         [](py::handle self) -> py::object {
-            if (auto mapaxes =
-                    from_cwrap<rd_grid_type>(self)->alloc_mapaxes_kw())
+            if (auto mapaxes = from_cwrap<rd::Grid>(self)->alloc_mapaxes_kw())
                 return to_capsule(mapaxes->release());
             else
                 return py::none();
         },
         py::return_value_policy::reference);
     m.def("_get_unit_system", [](py::handle self) {
-        return static_cast<int>(
-            from_cwrap<rd_grid_type>(self)->get_unit_system());
+        return static_cast<int>(from_cwrap<rd::Grid>(self)->get_unit_system());
     });
     m.def("_export_index_frame", [](py::handle self, bool active_only) {
-        auto rd_grid = from_cwrap<rd_grid_type>(self);
+        auto rd_grid = from_cwrap<rd::Grid>(self);
         ptrdiff_t size =
             static_cast<ptrdiff_t>(active_only ? rd_grid->get_active_size()
                                                : rd_grid->get_global_size());
@@ -408,7 +396,7 @@ PYBIND11_MODULE(_grid, m) {
               return data;
           });
     m.def("_export_volume", [](py::handle self, py::array_t<int32_t> index) {
-        auto rd_grid = from_cwrap<rd_grid_type>(self);
+        auto rd_grid = from_cwrap<rd::Grid>(self);
 
         auto idx_buffer = index.request();
         int32_t *index_ptr = static_cast<int32_t *>(idx_buffer.ptr);
@@ -423,7 +411,7 @@ PYBIND11_MODULE(_grid, m) {
         return data;
     });
     m.def("_export_position", [](py::handle self, py::array_t<int32_t> index) {
-        auto rd_grid = from_cwrap<rd_grid_type>(self);
+        auto rd_grid = from_cwrap<rd::Grid>(self);
 
         auto idx_buffer = index.request();
         int32_t *index_ptr = static_cast<int32_t *>(idx_buffer.ptr);
@@ -441,7 +429,7 @@ PYBIND11_MODULE(_grid, m) {
         return data;
     });
     m.def("_export_corners", [](py::handle self, py::array_t<int32_t> index) {
-        auto rd_grid = from_cwrap<rd_grid_type>(self);
+        auto rd_grid = from_cwrap<rd::Grid>(self);
 
         std::vector<ptrdiff_t> shape = {index.size(), 24};
         py::array_t<double> data(shape);

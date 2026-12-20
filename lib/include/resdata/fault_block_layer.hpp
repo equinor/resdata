@@ -11,7 +11,7 @@ UTIL_IS_INSTANCE_HEADER(fault_block_layer);
 
 typedef struct fault_block_layer_struct fault_block_layer_type;
 
-fault_block_layer_type *fault_block_layer_alloc(rd_grid_type *grid, size_t k);
+fault_block_layer_type *fault_block_layer_alloc(rd::Grid *grid, size_t k);
 void fault_block_layer_free(fault_block_layer_type *layer);
 bool fault_block_layer_has_block(const fault_block_layer_type *layer,
                                  int block_id);
@@ -43,7 +43,7 @@ void fault_block_layer_insert_block_content(fault_block_layer_type *layer,
                                             const FaultBlock &src_block);
 bool fault_block_layer_export(const fault_block_layer_type *layer,
                               rd::KW *faultblock_kw);
-rd_grid_type *fault_block_layer_get_grid(const fault_block_layer_type *layer);
+rd::Grid *fault_block_layer_get_grid(const fault_block_layer_type *layer);
 layer_type *fault_block_layer_get_layer(const fault_block_layer_type *layer);
 
 using fault_block_layer_ptr =

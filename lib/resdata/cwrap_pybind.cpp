@@ -68,11 +68,11 @@ py::object Grid() {
     return cls;
 }
 
-template <> rd_grid_type *from_cwrap<rd_grid_type>(py::handle obj) {
+template <> rd::Grid *from_cwrap<rd::Grid>(py::handle obj) {
     if (!py::isinstance(obj, Grid()))
         throw py::type_error("Expected Grid, got " +
                              static_cast<std::string>(py::repr(obj)));
-    return cast_cwrap<rd_grid_type>(obj);
+    return cast_cwrap<rd::Grid>(obj);
 }
 
 py::object Summary() {

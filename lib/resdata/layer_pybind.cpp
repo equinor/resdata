@@ -79,7 +79,7 @@ PYBIND11_MODULE(_layer, m) {
     });
     m.def("_update_active", [](py::handle self, py::handle grid, size_t k) {
         layer_update_active(from_cwrap<layer_type>(self),
-                            from_cwrap<rd_grid_type>(grid), k);
+                            from_cwrap<rd::Grid>(grid), k);
     });
 }
 } // namespace

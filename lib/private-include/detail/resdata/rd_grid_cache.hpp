@@ -7,7 +7,7 @@
 namespace rd {
 class grid_cache {
 public:
-    grid_cache(rd_grid_type *grid);
+    grid_cache(rd::Grid *grid);
 
     const std::vector<double> &volume() const;
     const std::vector<double> &xpos() const { return this->xp; }
@@ -17,7 +17,7 @@ public:
     size_t size() const { return this->xp.size(); }
 
 private:
-    rd_grid_type *grid;
+    rd::Grid *grid;
     std::vector<size_t> gi;
     std::vector<double> xp;
     std::vector<double> yp;
