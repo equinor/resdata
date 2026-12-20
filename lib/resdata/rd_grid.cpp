@@ -33,6 +33,7 @@
 #include <resdata/rd_endian_flip.hpp>
 #include <resdata/rd_coarse_cell.hpp>
 #include <resdata/rd_grid.hpp>
+#include "detail/resdata/rd_grid_impl.hpp"
 #include <resdata/nnc_info.hpp>
 #include <resdata/rd_file_view.hpp>
 
@@ -505,13 +506,7 @@ static const int tetrahedron_permutations[2][12][3] = {{// K-
                                                         {7, 5, 6},
                                                         {4, 6, 5}}};
 
-typedef struct point_struct point_type;
-
-struct point_struct {
-    double x;
-    double y;
-    double z;
-};
+typedef rd::Point point_type;
 
 static void point_mapaxes_transform(point_type *p, const double origo[2],
                                     const double unit_x[2],
@@ -610,11 +605,8 @@ static void point_copy_values(point_type *p, const point_type *src) {
 
 #define CELL_FLAG_VALID                                                        \
     1 /* In the case of GRID files not necessarily all cells geometry values set - in that case this will be left as false. */
-#define CELL_FLAG_CENTER                                                       \
-    2 /* Has the center value been calculated. This is by default not done to speed up loading. */
 #define CELL_FLAG_TAINTED                                                      \
     4 /* Keep invalid cells out of real-world calculations with some heuristics.*/
-#define CELL_FLAG_VOLUME 8
 
 #define GET_CELL_FLAG(cell, flag)                                              \
     (((cell->cell_flags & (flag)) == 0) ? false : true)
@@ -623,11 +615,6 @@ static void point_copy_values(point_type *p, const point_type *src) {
 #define METER_TO_CM_SCALE_FACTOR 100.0
 
 struct rd_cell_struct {
-    point_type center;
-    point_type corner_list[8];
-
-    double
-        volume; /* Cache volume - whether it is initialized or not is handled by a cell_flags. */
     int active;
     std::optional<size_t> active_index
         [2]; /* [0]: The active matrix index; [1]: the active fracture index.
@@ -655,9 +642,11 @@ rd::Grid::~Grid() = default;
 
 static UnitSystem check_unit_system(const rd::KW *gridunit_kw);
 
-static void rd_cell_compare(const rd_cell_type &c1, const rd_cell_type &c2,
-                            bool include_nnc, bool *equal) {
-    int i;
+static void rd_cell_compare(const rd::Grid *g1, const rd::Grid *g2,
+                            size_t global_index, bool include_nnc,
+                            bool *equal) {
+    const rd_cell_type &c1 = g1->cells.at(global_index);
+    const rd_cell_type &c2 = g2->cells.at(global_index);
 
     if (c1.active != c2.active)
         *equal = false;
@@ -675,8 +664,11 @@ static void rd_cell_compare(const rd_cell_type &c1, const rd_cell_type &c2,
         *equal = false;
 
     if (*equal) {
-        for (i = 0; i < 8; i++)
-            point_compare(&c1.corner_list[i], &c2.corner_list[i], equal);
+        rd::CellCorners corners1, corners2;
+        g1->get_cell_corners(global_index, corners1);
+        g2->get_cell_corners(global_index, corners2);
+        for (int i = 0; i < 8; i++)
+            point_compare(&corners1[i], &corners2[i], equal);
     }
 
     if (include_nnc) {
@@ -685,10 +677,21 @@ static void rd_cell_compare(const rd_cell_type &c1, const rd_cell_type &c2,
     }
 }
 
-static void rd_cell_assert_center(rd_cell_type &cell);
+static point_type cell_center(const rd::CellCorners &corners);
 
-static void rd_cell_dump_ascii(rd_cell_type &cell, size_t i, size_t j, size_t k,
-                               FILE *stream, const double *offset) {
+static rd::CellCorners get_corners(const rd::Grid *grid, size_t global_index) {
+    (void)grid->cells.at(global_index); // bounds check
+    rd::CellCorners corners;
+    grid->get_cell_corners(global_index, corners);
+    return corners;
+}
+
+static void rd_cell_dump_ascii(const rd::Grid *grid, size_t global_index,
+                               size_t i, size_t j, size_t k, FILE *stream,
+                               const double *offset) {
+    const rd_cell_type &cell = grid->cells.at(global_index);
+    rd::CellCorners corners;
+    grid->get_cell_corners(global_index, corners);
     fprintf(stream,
             "Cell: i:%3zu  j:%3zu    k:%3zu   host_cell:%ld  CoarseGroup:%4d "
             "active_nr:%6ld  active:%d \nCorners:\n",
@@ -699,14 +702,14 @@ static void rd_cell_dump_ascii(rd_cell_type &cell, size_t i, size_t j, size_t k,
                 : -1L,
             cell.active);
 
-    rd_cell_assert_center(cell);
+    point_type center = cell_center(corners);
     fprintf(stream, "Center   : ");
-    point_dump_ascii(&cell.center, stream, offset);
+    point_dump_ascii(&center, stream, offset);
     fprintf(stream, "\n");
 
     for (int l = 0; l < 8; l++) {
         fprintf(stream, "Corner %d : ", l);
-        point_dump_ascii(&cell.corner_list[l], stream, offset);
+        point_dump_ascii(&corners[l], stream, offset);
         fprintf(stream, "\n");
     }
     fprintf(stream, "\n");
@@ -720,12 +723,13 @@ static int checked_int(size_t value, const char *what) {
     return static_cast<int>(value);
 }
 
-static void rd_cell_fwrite_GRID(const rd::Grid *grid, const rd_cell_type &cell,
-                                bool fracture_cell, int coords_size, size_t i,
-                                size_t j, size_t k, size_t global_index,
+static void rd_cell_fwrite_GRID(const rd::Grid *grid, bool fracture_cell,
+                                int coords_size, size_t i, size_t j, size_t k,
+                                size_t global_index,
                                 const std::unique_ptr<rd::KW> &coords_kw,
                                 const std::unique_ptr<rd::KW> &corners_kw,
                                 ERT::FortIO &fortio) {
+    const rd_cell_type &cell = grid->cells.at(global_index);
     coords_kw->at<int>(0) = checked_int(i + 1, "i");
     coords_kw->at<int>(1) = checked_int(j + 1, "j");
     coords_kw->at<int>(2) = checked_int(k + 1, "k");
@@ -749,10 +753,12 @@ static void rd_cell_fwrite_GRID(const rd::Grid *grid, const rd_cell_type &cell,
     coords_kw->fwrite(fortio);
     {
         std::vector<float> &corners = corners_kw->get_vector<float>();
+        rd::CellCorners cell_corners;
+        grid->get_cell_corners(global_index, cell_corners);
         point_type point;
 
         for (size_t c = 0; c < 8; c++) {
-            point_copy_values(&point, &cell.corner_list[c]);
+            point_copy_values(&point, &cell_corners[c]);
             if (grid->mapaxes_enabled)
                 point_mapaxes_invtransform(&point, grid->origo, grid->unit_x,
                                            grid->unit_y);
@@ -765,39 +771,33 @@ static void rd_cell_fwrite_GRID(const rd::Grid *grid, const rd_cell_type &cell,
     corners_kw->fwrite(fortio);
 }
 
-static double rd_cell_min_z(const rd_cell_type &cell) {
-    const auto &c = cell.corner_list;
+static double rd_cell_min_z(const rd::CellCorners &c) {
     return std::min({c[0].z, c[1].z, c[2].z, c[3].z});
 }
 
-static double rd_cell_max_z(const rd_cell_type &cell) {
-    const auto &c = cell.corner_list;
+static double rd_cell_max_z(const rd::CellCorners &c) {
     return std::max({c[4].z, c[5].z, c[6].z, c[7].z});
 }
 
 /** the grid can be rotated so that it is not safe to consider only one
     plane for the x/y min/max. */
 
-static double rd_cell_min_x(const rd_cell_type &cell) {
-    const auto &c = cell.corner_list;
+static double rd_cell_min_x(const rd::CellCorners &c) {
     return std::min(
         {c[0].x, c[1].x, c[2].x, c[3].x, c[4].x, c[5].x, c[6].x, c[7].x});
 }
 
-static double rd_cell_max_x(const rd_cell_type &cell) {
-    const auto &c = cell.corner_list;
+static double rd_cell_max_x(const rd::CellCorners &c) {
     return std::max(
         {c[0].x, c[1].x, c[2].x, c[3].x, c[4].x, c[5].x, c[6].x, c[7].x});
 }
 
-static double rd_cell_min_y(const rd_cell_type &cell) {
-    const auto &c = cell.corner_list;
+static double rd_cell_min_y(const rd::CellCorners &c) {
     return std::min(
         {c[0].y, c[1].y, c[2].y, c[3].y, c[4].y, c[5].y, c[6].y, c[7].y});
 }
 
-static double rd_cell_max_y(const rd_cell_type &cell) {
-    const auto &c = cell.corner_list;
+static double rd_cell_max_y(const rd::CellCorners &c) {
     return std::max(
         {c[0].y, c[1].y, c[2].y, c[3].y, c[4].y, c[5].y, c[6].y, c[7].y});
 }
@@ -833,8 +833,9 @@ static double rd_cell_max_y(const rd_cell_type &cell) {
     e.g. data like PRESSURE and SWAT which are defined as a number of
     active elements. */
 
-static void rd_cell_taint_cell(rd_cell_type *cell) {
-    for (auto &p : cell->corner_list) {
+static void rd_cell_taint_cell(rd_cell_type *cell,
+                               const rd::CellCorners &corners) {
+    for (auto &p : corners) {
         if ((p.x == 0) && (p.y == 0)) {
             SET_CELL_FLAG(cell, CELL_FLAG_TAINTED);
             break;
@@ -844,10 +845,10 @@ static void rd_cell_taint_cell(rd_cell_type *cell) {
     // Second heuristic to invalidate cells.
     if (cell->active == CELL_NOT_ACTIVE) {
         if (!GET_CELL_FLAG(cell, CELL_FLAG_TAINTED)) {
-            const point_type p0 = cell->corner_list[0];
+            const point_type p0 = corners[0];
             int cell_index = 1;
             while (true) {
-                const point_type pi = cell->corner_list[cell_index];
+                const point_type pi = corners[cell_index];
                 if (pi.z != p0.z)
                     // There is a difference - the cell is certainly valid.
                     break;
@@ -865,12 +866,12 @@ static void rd_cell_taint_cell(rd_cell_type *cell) {
     }
 }
 
-static int rd_cell_get_twist(const rd_cell_type &cell) {
+static int rd_cell_get_twist(const rd::CellCorners &corners) {
     int twist_count = 0;
 
     for (int c = 0; c < 4; c++) {
-        const point_type *p1 = &cell.corner_list[c];
-        const point_type *p2 = &cell.corner_list[c + 4];
+        const point_type *p1 = &corners[c];
+        const point_type *p2 = &corners[c + 4];
         if ((p2->z - p1->z) < 0)
             twist_count += 1;
     }
@@ -894,18 +895,13 @@ static void rd_cell_init(rd_cell_type *cell, bool init_valid) {
     cell->nnc_info.reset();
 }
 
-static void rd_cell_set_center(rd_cell_type &cell) {
-    point_set(&cell.center, 0, 0, 0);
-    for (auto &c : cell.corner_list)
-        point_inplace_add(&cell.center, &c);
-    point_inplace_scale(&cell.center, 1.0 / 8.0);
-
-    SET_CELL_FLAG((&cell), CELL_FLAG_CENTER);
-}
-
-static void rd_cell_assert_center(rd_cell_type &cell) {
-    if (!GET_CELL_FLAG((&cell), CELL_FLAG_CENTER))
-        rd_cell_set_center(cell);
+static point_type cell_center(const rd::CellCorners &corners) {
+    point_type center;
+    point_set(&center, 0, 0, 0);
+    for (auto &c : corners)
+        point_inplace_add(&center, &c);
+    point_inplace_scale(&center, 1.0 / 8.0);
+    return center;
 }
 
 static double C(double *r, int f1, int f2, int f3) {
@@ -937,15 +933,15 @@ static double C(double *r, int f1, int f2, int f3) {
     }
 }
 
-static double rd_cell_get_volume(const rd_cell_type &cell) {
+static double rd_cell_get_volume(const rd::CellCorners &corners) {
     double volume = 0;
     double X[8];
     double Y[8];
     double Z[8];
     for (int c = 0; c < 8; c++) {
-        X[c] = cell.corner_list[c].x;
-        Y[c] = cell.corner_list[c].y;
-        Z[c] = cell.corner_list[c].z;
+        X[c] = corners[c].x;
+        Y[c] = corners[c].y;
+        Z[c] = corners[c].z;
     }
 
     for (int pb = 0; pb <= 1; pb++)
@@ -1089,39 +1085,151 @@ static bool triangle_contains3d(const point_type *p0, const point_type *p1,
     2---3           6---7
     |   |           |   |
     0---1           4---5 */
-static void rd_cell_init_regular(rd_cell_type &cell, const double *offset,
-                                 size_t global_index, const double *ivec,
-                                 const double *jvec, const double *kvec,
-                                 const int *actnum) {
-    point_set(&cell.corner_list[0], offset[0], offset[1],
-              offset[2]); // Point 0
+void rd::RegularGrid::get_cell_corners(size_t global_index,
+                                       rd::CellCorners &corners) const {
+    size_t i, j, k;
+    this->get_ijk1(global_index, &i, &j, &k);
+    const double grid_offset[3] = {0, 0, 0};
+    const double di = static_cast<double>(i);
+    const double dj = static_cast<double>(j);
+    const double dk = static_cast<double>(k);
+    const auto &ivec = this->ivec;
+    const auto &jvec = this->jvec;
+    const auto &kvec = this->kvec;
+    double offset[3] = {
+        grid_offset[0] + di * ivec[0] + dj * jvec[0] + dk * kvec[0],
+        grid_offset[1] + di * ivec[1] + dj * jvec[1] + dk * kvec[1],
+        grid_offset[2] + di * ivec[2] + dj * jvec[2] + dk * kvec[2]};
 
-    cell.corner_list[1] = cell.corner_list[0]; // Point 1
-    point_shift(&cell.corner_list[1], ivec[0], ivec[1], ivec[2]);
+    point_set(&corners[0], offset[0], offset[1], offset[2]); // Point 0
 
-    cell.corner_list[2] = cell.corner_list[0]; // Point 2
-    point_shift(&cell.corner_list[2], jvec[0], jvec[1], jvec[2]);
+    corners[1] = corners[0]; // Point 1
+    point_shift(&corners[1], ivec[0], ivec[1], ivec[2]);
 
-    cell.corner_list[3] = cell.corner_list[1]; // Point 3
-    point_shift(&cell.corner_list[3], jvec[0], jvec[1], jvec[2]);
+    corners[2] = corners[0]; // Point 2
+    point_shift(&corners[2], jvec[0], jvec[1], jvec[2]);
 
-    for (size_t i = 0; i < 4; i++) {
-        cell.corner_list[i + 4] = cell.corner_list[i]; // Point 4-7
-        point_shift(&cell.corner_list[i + 4], kvec[0], kvec[1], kvec[2]);
+    corners[3] = corners[1]; // Point 3
+    point_shift(&corners[3], jvec[0], jvec[1], jvec[2]);
+
+    for (size_t c = 0; c < 4; c++) {
+        corners[c + 4] = corners[c]; // Point 4-7
+        point_shift(&corners[c + 4], kvec[0], kvec[1], kvec[2]);
     }
+}
 
-    if (actnum != NULL)
-        cell.active = actnum[global_index];
-    else
-        cell.active = CELL_ACTIVE;
+void rd::GGrid::get_cell_corners(size_t global_index,
+                                 rd::CellCorners &corners) const {
+    if (!this->has_geometry[global_index]) {
+        corners.fill(point_type{0, 0, 0});
+        return;
+    }
+    const auto &values = this->corners[global_index];
+    for (size_t c = 0; c < 8; c++) {
+        point_set(&corners[c], values[3 * c], values[3 * c + 1],
+                  values[3 * c + 2]);
+        if (this->mapaxes_enabled)
+            point_mapaxes_transform(&corners[c], this->origo, this->unit_x,
+                                    this->unit_y);
+    }
+}
+
+std::pair<double, double>
+rd::GGrid::get_cell_z_range(size_t global_index, size_t, size_t, size_t) const {
+    // Cells without geometry are zero-filled, matching get_cell_corners.
+    const auto &values = this->corners[global_index];
+    float z_min = values[2], z_max = values[2];
+    for (size_t c = 1; c < 8; c++) {
+        z_min = std::min(z_min, values[3 * c + 2]);
+        z_max = std::max(z_max, values[3 * c + 2]);
+    }
+    return {z_min, z_max};
+}
+
+static void pillar_cross_planes(const point_type *p0, double e_x, double e_y,
+                                double e_z, const double *z, double *x,
+                                double *y);
+
+/** The index of the zcorn value for the corner at (di,dj) of the cell, on the
+    upper (layer 0) or lower (layer 1) face. */
+static size_t zcorn_index(size_t nx, size_t ny, size_t i, size_t j, size_t k,
+                          size_t di, size_t dj, size_t layer) {
+    return k * 8 * nx * ny + j * 4 * nx + dj * 2 * nx + 2 * i + di +
+           layer * 4 * nx * ny;
+}
+
+std::pair<double, double>
+rd::GrdeclGrid::get_cell_z_range(size_t, size_t i, size_t j, size_t k) const {
+    double z_min = std::numeric_limits<double>::infinity();
+    double z_max = -std::numeric_limits<double>::infinity();
+    for (size_t c = 0; c < 4; c++) {
+        const size_t di = c % 2, dj = c / 2;
+        z_min = std::min<double>(
+            z_min, this->zcorn[zcorn_index(nx, ny, i, j, k, di, dj, 0)]);
+        z_max = std::max<double>(
+            z_max, this->zcorn[zcorn_index(nx, ny, i, j, k, di, dj, 1)]);
+    }
+    return {z_min, z_max};
+}
+
+void rd::GrdeclGrid::get_cell_corners(size_t global_index,
+                                      rd::CellCorners &corners) const {
+    size_t i, j, k;
+    this->get_ijk1(global_index, &i, &j, &k);
+    const size_t nx = this->nx;
+
+    const size_t pillar_index[4] = {
+        6 * (j * (nx + 1) + i), 6 * (j * (nx + 1) + i + 1),
+        6 * ((j + 1) * (nx + 1) + i), 6 * ((j + 1) * (nx + 1) + i + 1)};
+
+    for (size_t ip = 0; ip < 4; ip++) {
+        const float *pillar = &this->coord[pillar_index[ip]];
+        point_type top, bottom;
+        point_set(&top, pillar[0], pillar[1], pillar[2]);
+        point_set(&bottom, pillar[3], pillar[4], pillar[5]);
+
+        const double ex = bottom.x - top.x;
+        const double ey = bottom.y - top.y;
+        const double ez = bottom.z - top.z;
+
+        double z[2], x[2], y[2];
+        for (size_t layer = 0; layer < 2; layer++)
+            z[layer] = this->zcorn[zcorn_index(nx, this->ny, i, j, k, ip % 2,
+                                               ip / 2, layer)];
+
+        pillar_cross_planes(&top, ex, ey, ez, z, x, y);
+
+        for (size_t layer = 0; layer < 2; layer++) {
+            point_type &corner = corners[ip + layer * 4];
+            point_set(&corner, x[layer], y[layer], z[layer]);
+            if (this->mapaxes_enabled)
+                point_mapaxes_transform(&corner, this->origo, this->unit_x,
+                                        this->unit_y);
+        }
+    }
+}
+
+std::unique_ptr<rd::KW> rd::GrdeclGrid::alloc_coord_kw() const {
+    return std::make_unique<rd::KW>(COORD_KW, this->coord);
+}
+
+std::pair<double, double>
+rd::Grid::get_cell_z_range(size_t global_index, size_t, size_t, size_t) const {
+    rd::CellCorners corners;
+    this->get_cell_corners(global_index, corners);
+    return {rd_cell_min_z(corners), rd_cell_max_z(corners)};
 }
 
 /** this function uses heuristics in an attempt to mark cells with
     wrong geometry - see further comments in the function
     rd_cell_taint_cell() which actually does it. */
 static void taint_cells(rd::Grid *rd_grid) {
-    for (auto &cell : rd_grid->cells) {
-        rd_cell_taint_cell(&cell);
+    const ptrdiff_t size = static_cast<ptrdiff_t>(rd_grid->cells.size());
+#pragma omp parallel for
+    for (ptrdiff_t g = 0; g < size; g++) {
+        rd::CellCorners corners;
+        rd_grid->get_cell_corners(static_cast<size_t>(g), corners);
+        rd_cell_taint_cell(&rd_grid->cells[static_cast<size_t>(g)], corners);
     }
 }
 
@@ -1143,21 +1251,23 @@ static bool alloc_cells(rd::Grid *grid, bool init_valid) {
     transformations; and set the global_grid pointer of the new grid
     instance. apart from that no further lgr-relationsip initialisation
     is performed. */
-static rd::Grid *alloc_empty(rd::Grid *global_grid, UnitSystem unit_system,
-                             int dualp_flag, size_t nx, size_t ny, size_t nz,
-                             size_t lgr_nr, bool init_valid) {
+template <class G>
+static std::unique_ptr<G>
+alloc_empty(rd::Grid *global_grid, UnitSystem unit_system, int dualp_flag,
+            size_t nx, size_t ny, size_t nz, size_t lgr_nr, bool init_valid) {
     // Check for int overflow in a roundabout way
     constexpr size_t max_size = INT_MAX;
     if (nx > max_size || ny > max_size || nz > max_size)
-        return NULL;
+        return nullptr;
     size_t size = nx * ny;
     if (size > max_size)
-        return NULL;
+        return nullptr;
     size *= nz;
     if (size > max_size)
-        return NULL;
+        return nullptr;
 
-    rd::Grid *grid = new rd::Grid();
+    auto grid_ptr = std::make_unique<G>();
+    G *grid = grid_ptr.get();
     grid->total_active = 0;
     grid->total_active_fracture = 0;
     grid->nx = nx;
@@ -1197,11 +1307,9 @@ static rd::Grid *alloc_empty(rd::Grid *global_grid, UnitSystem unit_system,
     grid->eclipse_version = 0;
 
     // This is the large allocation - which can potentially fail.
-    if (!alloc_cells(grid, init_valid)) {
-        delete grid;
-        grid = NULL;
-    }
-    return grid;
+    if (!alloc_cells(grid, init_valid))
+        return nullptr;
+    return grid_ptr;
 }
 
 /** i, j and k must already have been validated against the grid dimensions.
@@ -1212,23 +1320,9 @@ static size_t get_global_index__(const rd::Grid *rd_grid, size_t i, size_t j,
     return i + j * rd_grid->nx + k * rd_grid->nx * rd_grid->ny;
 }
 
-static void set_cell_EGRID(rd::Grid *rd_grid, size_t i, size_t j, size_t k,
-                           double x[4][2], double y[4][2], double z[4][2],
+static void set_cell_EGRID(rd::Grid *rd_grid, size_t global_index,
                            const int *actnum, const int *corsnum) {
-
-    const size_t global_index = get_global_index__(rd_grid, i, j, k);
     rd_cell_type &cell = rd_grid->cells.at(global_index);
-
-    for (int iz = 0; iz < 2; iz++) {
-        for (int ip = 0; ip < 4; ip++) {
-            int c = ip + iz * 4;
-            point_set(&cell.corner_list[c], x[ip][iz], y[ip][iz], z[ip][iz]);
-
-            if (rd_grid->mapaxes_enabled)
-                point_mapaxes_transform(&cell.corner_list[c], rd_grid->origo,
-                                        rd_grid->unit_x, rd_grid->unit_y);
-        }
-    }
 
     // If actnum == NULL that is taken to mean active.
     //
@@ -1249,8 +1343,8 @@ static void set_cell_EGRID(rd::Grid *rd_grid, size_t i, size_t j, size_t k,
     }
 }
 
-static void set_cell_GRID(rd::Grid *rd_grid, int coords_size, const int *coords,
-                          const float *corners) {
+static void set_cell_GRID(rd::GGrid *rd_grid, int coords_size,
+                          const int *coords, const float *corners) {
 
     if (coords[0] < 1 || coords[1] < 1 || coords[2] < 1)
         throw std::invalid_argument(
@@ -1330,15 +1424,8 @@ static void set_cell_GRID(rd::Grid *rd_grid, int coords_size, const int *coords,
         }
 
         if (matrix_cell) {
-            for (size_t c = 0; c < 8; c++) {
-                point_set(&cell.corner_list[c], corners[3 * c],
-                          corners[3 * c + 1], corners[3 * c + 2]);
-
-                if (rd_grid->mapaxes_enabled)
-                    point_mapaxes_transform(&cell.corner_list[c],
-                                            rd_grid->origo, rd_grid->unit_x,
-                                            rd_grid->unit_y);
-            }
+            std::copy_n(corners, 24, rd_grid->corners[global_index].begin());
+            rd_grid->has_geometry[global_index] = true;
         }
     }
     SET_CELL_FLAG((&cell), CELL_FLAG_VALID);
@@ -1751,68 +1838,6 @@ static void set_lgr_name_GRID(rd::Grid *lgr_grid, const rd::File *rd_file,
     }
 }
 
-static void init_GRDECL_data_jslice(rd::Grid *rd_grid, const float *zcorn,
-                                    const float *coord, const int *actnum,
-                                    const int *corsnum, size_t j) {
-    const size_t nx = rd_grid->nx;
-    const size_t ny = rd_grid->ny;
-    const size_t nz = rd_grid->nz;
-
-    for (size_t i = 0; i < nx; i++) {
-        point_type pillars[4][2];
-        size_t pillar_index[4];
-        pillar_index[0] = 6 * (j * (nx + 1) + i);
-        pillar_index[1] = 6 * (j * (nx + 1) + i + 1);
-        pillar_index[2] = 6 * ((j + 1) * (nx + 1) + i);
-        pillar_index[3] = 6 * ((j + 1) * (nx + 1) + i + 1);
-
-        for (int ip = 0; ip < 4; ip++) {
-            size_t index = pillar_index[ip];
-            point_set(&pillars[ip][0], coord[index], coord[index + 1],
-                      coord[index + 2]);
-
-            index += 3;
-            point_set(&pillars[ip][1], coord[index], coord[index + 1],
-                      coord[index + 2]);
-        }
-
-        {
-            double ex[4];
-            double ey[4];
-            double ez[4];
-
-            for (int ip = 0; ip < 4; ip++) {
-                ex[ip] = pillars[ip][1].x - pillars[ip][0].x;
-                ey[ip] = pillars[ip][1].y - pillars[ip][0].y;
-                ez[ip] = pillars[ip][1].z - pillars[ip][0].z;
-            }
-
-            for (size_t k = 0; k < nz; k++) {
-                double x[4][2];
-                double y[4][2];
-                double z[4][2];
-
-                for (size_t c = 0; c < 2; c++) {
-                    z[0][c] = zcorn[k * 8 * nx * ny + j * 4 * nx + 2 * i +
-                                    c * 4 * nx * ny];
-                    z[1][c] = zcorn[k * 8 * nx * ny + j * 4 * nx + 2 * i + 1 +
-                                    c * 4 * nx * ny];
-                    z[2][c] = zcorn[k * 8 * nx * ny + j * 4 * nx + 2 * nx +
-                                    2 * i + c * 4 * nx * ny];
-                    z[3][c] = zcorn[k * 8 * nx * ny + j * 4 * nx + 2 * nx +
-                                    2 * i + 1 + c * 4 * nx * ny];
-                }
-
-                for (int ip = 0; ip < 4; ip++)
-                    pillar_cross_planes(&pillars[ip][0], ex[ip], ey[ip], ez[ip],
-                                        z[ip], x[ip], y[ip]);
-
-                set_cell_EGRID(rd_grid, i, j, k, x, y, z, actnum, corsnum);
-            }
-        }
-    }
-}
-
 /** 2---3
     |   |
     0---1 */
@@ -1838,7 +1863,8 @@ static const float *get_mapaxes_from_kw__(const rd::KW *mapaxes_kw) {
     return mapaxes.data();
 }
 
-static rd_grid_ptr
+template <class G>
+static std::unique_ptr<G>
 alloc_GRDECL_kw__(rd::Grid *global_grid, int dualp_flag, bool apply_mapaxes,
                   const rd::KW *gridhead_kw, const rd::KW *zcorn_kw,
                   const rd::KW *coord_kw,
@@ -1931,22 +1957,19 @@ alloc_GRDECL_kw__(rd::Grid *global_grid, int dualp_flag, bool apply_mapaxes,
 
     const float *zcorn = zcorn_kw->get_vector<float>().data();
     const float *coord = coord_kw->get_vector<float>().data();
-    auto rd_grid = rd_grid_ptr(alloc_empty(
+    auto rd_grid = alloc_empty<G>(
         global_grid, unit_system, dualp_flag, static_cast<size_t>(nx),
-        static_cast<size_t>(ny), static_cast<size_t>(nz), lgr_nr, true));
+        static_cast<size_t>(ny), static_cast<size_t>(nz), lgr_nr, true);
     if (rd_grid) {
         if (mapaxes != NULL)
             init_mapaxes(rd_grid.get(), apply_mapaxes, mapaxes);
 
         if (corsnum != NULL)
             rd_grid->coarsening_active = true;
-        rd_grid->coord_kw = std::make_unique<rd::KW>(
-            *coord_kw, std::string("COORD"), 0, coord_size);
-        int j;
-#pragma omp parallel for
-        for (j = 0; j < ny; j++)
-            init_GRDECL_data_jslice(rd_grid.get(), zcorn, coord, actnum,
-                                    corsnum, static_cast<size_t>(j));
+        rd_grid->coord.assign(coord, coord + coord_size);
+        rd_grid->zcorn.assign(zcorn, zcorn + zcorn_size);
+        for (size_t g = 0; g < num_cells; g++)
+            set_cell_EGRID(rd_grid.get(), g, actnum, corsnum);
 
         init_coarse_cells(rd_grid.get());
         update_index(rd_grid.get());
@@ -1986,9 +2009,9 @@ rd::Grid *rd_grid_alloc_GRDECL_kw(size_t nx, size_t ny, size_t nz,
     bool apply_mapaxes = true;
     auto gridhead_kw = alloc_gridhead_kw(nx, ny, nz, 0);
     rd::KW *gridunit_kw = NULL;
-    return alloc_GRDECL_kw__(NULL, FILEHEAD_SINGLE_POROSITY, apply_mapaxes,
-                             gridhead_kw.get(), zcorn_kw, coord_kw, gridunit_kw,
-                             mapaxes_kw, NULL, actnum_kw)
+    return alloc_GRDECL_kw__<rd::GrdeclGrid>(
+               NULL, FILEHEAD_SINGLE_POROSITY, apply_mapaxes, gridhead_kw.get(),
+               zcorn_kw, coord_kw, gridunit_kw, mapaxes_kw, NULL, actnum_kw)
         .release();
 }
 
@@ -2180,7 +2203,7 @@ static rd_grid_ptr alloc_EGRID__(rd::Grid *main_grid, const rd::File *rd_file,
     }
 
     {
-        auto rd_grid = alloc_GRDECL_kw__(
+        auto rd_grid = alloc_GRDECL_kw__<rd::EGrid>(
             main_grid, dualp_flag, apply_mapaxes, gridhead_kw, zcorn_kw,
             coord_kw, gridunit_kw, mapaxes_kw, corsnum_kw, actnum_kw);
 
@@ -2253,9 +2276,11 @@ static rd_grid_ptr alloc_GRID_data__(rd::Grid *global_grid, size_t num_coords,
     if (dualp_flag != FILEHEAD_SINGLE_POROSITY)
         nz = nz / 2;
 
-    auto grid = rd_grid_ptr(alloc_empty(global_grid, unit_system, dualp_flag,
-                                        nx, ny, nz, grid_nr, false));
+    auto grid = alloc_empty<rd::GGrid>(global_grid, unit_system, dualp_flag, nx,
+                                       ny, nz, grid_nr, false);
     if (grid) {
+        grid->corners.resize(grid->size);
+        grid->has_geometry.assign(grid->size, false);
         if (mapaxes != NULL)
             init_mapaxes(grid.get(), apply_mapaxes, mapaxes);
 
@@ -2494,32 +2519,16 @@ static rd::Grid *alloc_regular(size_t nx, size_t ny, size_t nz,
                                const double *ivec, const double *jvec,
                                const double *kvec, const int *actnum) {
     UnitSystem unit_system = UnitSystem::METRIC;
-    auto grid = rd_grid_ptr(alloc_empty(
-        NULL, unit_system, FILEHEAD_SINGLE_POROSITY, nx, ny, nz, 0, true));
+    auto grid = alloc_empty<rd::RegularGrid>(
+        NULL, unit_system, FILEHEAD_SINGLE_POROSITY, nx, ny, nz, 0, true);
     if (grid) {
-        const double grid_offset[3] = {0, 0, 0};
+        std::copy_n(ivec, 3, grid->ivec.begin());
+        std::copy_n(jvec, 3, grid->jvec.begin());
+        std::copy_n(kvec, 3, grid->kvec.begin());
 
-        for (size_t k = 0; k < grid->nz; k++) {
-            for (size_t j = 0; j < grid->ny; j++) {
-                for (size_t i = 0; i < grid->nx; i++) {
-                    size_t global_index =
-                        get_global_index__(grid.get(), i, j, k);
-                    const double di = static_cast<double>(i);
-                    const double dj = static_cast<double>(j);
-                    const double dk = static_cast<double>(k);
-                    double offset[3] = {grid_offset[0] + di * ivec[0] +
-                                            dj * jvec[0] + dk * kvec[0],
-                                        grid_offset[1] + di * ivec[1] +
-                                            dj * jvec[1] + dk * kvec[1],
-                                        grid_offset[2] + di * ivec[2] +
-                                            dj * jvec[2] + dk * kvec[2]};
-
-                    rd_cell_type &cell = grid->cells.at(global_index);
-                    rd_cell_init_regular(cell, offset, global_index, ivec, jvec,
-                                         kvec, actnum);
-                }
-            }
-        }
+        for (size_t global_index = 0; global_index < grid->size; global_index++)
+            grid->cells.at(global_index).active =
+                actnum != NULL ? actnum[global_index] : CELL_ACTIVE;
         update_index(grid.get());
     }
 
@@ -2668,26 +2677,28 @@ static bool compare_cells(rd::Grid *g1, rd::Grid *g2, bool include_nnc,
     bool equal = true;
     for (size_t g = 0; g < g1->size; g++) {
         bool this_equal = true;
-        rd_cell_type &c1 = g1->cells.at(g);
-        rd_cell_type &c2 = g2->cells.at(g);
-        rd_cell_compare(c1, c2, include_nnc, &this_equal);
+        rd_cell_compare(g1, g2, g, include_nnc, &this_equal);
 
         if (!this_equal) {
             if (verbose) {
                 size_t i, j, k;
                 g1->get_ijk1(g, &i, &j, &k);
+                rd::CellCorners corners;
+                g1->get_cell_corners(g, corners);
+                const rd_cell_type &c1 = g1->cells.at(g);
+                const rd_cell_type &c2 = g2->cells.at(g);
 
                 printf("Difference in cell: %zu : %zu,%zu,%zu  nnc_equal:%d "
                        "Volume:%g \n",
                        g, i, j, k,
                        nnc_info_equal(c1.nnc_info.get(), c2.nnc_info.get()),
-                       rd_cell_get_volume(c1));
+                       rd_cell_get_volume(corners));
                 printf("-------------------------------------------------------"
                        "----------\n");
-                rd_cell_dump_ascii(c1, i, j, k, stdout, NULL);
+                rd_cell_dump_ascii(g1, g, i, j, k, stdout, NULL);
                 printf("-------------------------------------------------------"
                        "----------\n");
-                rd_cell_dump_ascii(c2, i, j, k, stdout, NULL);
+                rd_cell_dump_ascii(g2, g, i, j, k, stdout, NULL);
                 printf("-------------------------------------------------------"
                        "----------\n");
             }
@@ -2840,7 +2851,7 @@ typedef enum {
 
 /** Returns whether the given point is contained within the minimal cube
     encapsulating the cell that has all faces parallel to a coordinate plane. */
-static bool cube_contains(const rd_cell_type &cell, const point_type *p) {
+static bool cube_contains(const rd::CellCorners &cell, const point_type *p) {
     if (p->z < rd_cell_min_z(cell))
         return false;
 
@@ -2863,14 +2874,11 @@ static bool cube_contains(const rd_cell_type &cell, const point_type *p) {
 }
 
 /** Returns true if and only if p is on plane "plane" of cell when decomposed by "method". */
-static bool on_plane(const rd_cell_type &cell, const int method,
+static bool on_plane(const rd::CellCorners &cell, const int method,
                      const int plane, const point_type *p) {
-    const point_type *p0 =
-        &cell.corner_list[tetrahedron_permutations[method][plane][0]];
-    const point_type *p1 =
-        &cell.corner_list[tetrahedron_permutations[method][plane][1]];
-    const point_type *p2 =
-        &cell.corner_list[tetrahedron_permutations[method][plane][2]];
+    const point_type *p0 = &cell[tetrahedron_permutations[method][plane][0]];
+    const point_type *p1 = &cell[tetrahedron_permutations[method][plane][1]];
+    const point_type *p2 = &cell[tetrahedron_permutations[method][plane][2]];
     return triangle_contains3d(p0, p1, p2, p);
 }
 
@@ -2890,9 +2898,10 @@ static bool on_plane(const rd_cell_type &cell, const int method,
 
     Note: The correctness of this function relies *HEAVILY* on the permutation of the
     tetrahedrons in the decompositions. */
-static face_status_enum on_cell_face(const rd_cell_type &cell, const int method,
-                                     const point_type *p, const bool max_i,
-                                     const bool max_j, const bool max_k) {
+static face_status_enum on_cell_face(const rd::CellCorners &cell,
+                                     const int method, const point_type *p,
+                                     const bool max_i, const bool max_j,
+                                     const bool max_k) {
 
     int k_minus = 0, j_pluss = 1, i_minus = 2, i_pluss = 3, j_minus = 4,
         k_pluss = 5;
@@ -2966,20 +2975,20 @@ static bool tetrahedron_by_points_contains(const point_type *p0,
     Assumes the cell to not be self-intersecting!
 
     Note: This function relies *HEAVILY* on the permutation of tetrahedron_permutations. */
-static bool concave_cell_contains(const rd_cell_type &cell, int method,
+static bool concave_cell_contains(const rd::CellCorners &cell, int method,
                                   const point_type *p) {
 
     const point_type *dia[2][2] = {
-        {&cell.corner_list[tetrahedron_permutations[method][0][1]],
-         &cell.corner_list[tetrahedron_permutations[method][0][2]]},
-        {&cell.corner_list[tetrahedron_permutations[method][10][1]],
-         &cell.corner_list[tetrahedron_permutations[method][10][2]]}};
+        {&cell[tetrahedron_permutations[method][0][1]],
+         &cell[tetrahedron_permutations[method][0][2]]},
+        {&cell[tetrahedron_permutations[method][10][1]],
+         &cell[tetrahedron_permutations[method][10][2]]}};
 
     const point_type *extra[2][2] = {
-        {&cell.corner_list[tetrahedron_permutations[method][0][0]],
-         &cell.corner_list[tetrahedron_permutations[method][1][0]]},
-        {&cell.corner_list[tetrahedron_permutations[method][10][0]],
-         &cell.corner_list[tetrahedron_permutations[method][11][0]]}};
+        {&cell[tetrahedron_permutations[method][0][0]],
+         &cell[tetrahedron_permutations[method][1][0]]},
+        {&cell[tetrahedron_permutations[method][10][0]],
+         &cell[tetrahedron_permutations[method][11][0]]}};
 
     // Test for containment in cell core
     if (tetrahedron_by_points_contains(dia[0][0], dia[1][0], dia[0][1],
@@ -3016,8 +3025,8 @@ static bool concave_cell_contains(const rd_cell_type &cell, int method,
 static bool cell_contains_xyz3(const rd::Grid *rd_grid, size_t i, size_t j,
                                size_t k, double x, double y, double z) {
     point_type p;
-    const rd_cell_type &cell =
-        rd_grid->cells.at(rd_grid->get_global_index3(i, j, k));
+    const size_t global_index = rd_grid->get_global_index3(i, j, k);
+    const rd_cell_type &cell = rd_grid->cells.at(global_index);
     point_set(&p, x, y, z);
     // Chooses the approperiate decomposition method for the cell (0 or 1)
     int method = static_cast<int>((i + j + k) % 2);
@@ -3025,8 +3034,16 @@ static bool cell_contains_xyz3(const rd::Grid *rd_grid, size_t i, size_t j,
     if (GET_CELL_FLAG((&cell), CELL_FLAG_TAINTED))
         return false;
 
-    // Pruning
-    if (!cube_contains(cell, &p))
+    // Pruning, first on z as that is cheap for most grid types.
+    const auto [z_min, z_max] =
+        rd_grid->get_cell_z_range(global_index, i, j, k);
+    if (p.z < z_min || p.z > z_max)
+        return false;
+
+    rd::CellCorners corners;
+    rd_grid->get_cell_corners(global_index, corners);
+
+    if (!cube_contains(corners, &p))
         return false;
 
     // Checks if point is on one of the faces of the cell, and if so whether it
@@ -3035,13 +3052,13 @@ static bool cell_contains_xyz3(const rd::Grid *rd_grid, size_t i, size_t j,
     bool max_j = (j == rd_grid->ny - 1);
     bool max_k = (k == rd_grid->nz - 1);
     face_status_enum face_status =
-        on_cell_face(cell, method, &p, max_i, max_j, max_k);
+        on_cell_face(corners, method, &p, max_i, max_j, max_k);
 
     if (face_status != NOT_ON_FACE)
         return face_status == BELONGS_TO_CELL;
 
     // Twisted cells
-    if (rd_cell_get_twist(cell) > 0) {
+    if (rd_cell_get_twist(corners) > 0) {
         fprintf(stderr,
                 "** Warning: Point (%g,%g,%g) is in vicinity of twisted cell: "
                 "(%zu,%zu,%zu) - function:%s might be mistaken.\n",
@@ -3050,7 +3067,7 @@ static bool cell_contains_xyz3(const rd::Grid *rd_grid, size_t i, size_t j,
     }
 
     // We now check whether the point is strictly inside the cell
-    return concave_cell_contains(cell, method, &p);
+    return concave_cell_contains(corners, method, &p);
 }
 
 bool rd::Grid::cell_contains_xyz1(size_t global_index, double x, double y,
@@ -3227,15 +3244,12 @@ bool rd::Grid::get_ij_from_xy(double x, double y, size_t k, size_t *i,
 
 void rd::Grid::get_distance(size_t global_index1, size_t global_index2,
                             double *dx, double *dy, double *dz) {
-    rd_cell_type &cell1 = this->cells.at(global_index1);
-    rd_cell_type &cell2 = this->cells.at(global_index2);
-
-    rd_cell_assert_center(cell1);
-    rd_cell_assert_center(cell2);
+    const point_type center1 = cell_center(get_corners(this, global_index1));
+    const point_type center2 = cell_center(get_corners(this, global_index2));
     {
-        *dx = cell1.center.x - cell2.center.x;
-        *dy = cell1.center.y - cell2.center.y;
-        *dz = cell1.center.z - cell2.center.z;
+        *dx = center1.x - center2.x;
+        *dy = center1.y - center2.y;
+        *dz = center1.z - center2.z;
     }
 }
 
@@ -3296,12 +3310,11 @@ void rd::Grid::get_ijk1(size_t global_index, size_t *i, size_t *j,
 
 void rd::Grid::get_xyz1(size_t global_index, double *xpos, double *ypos,
                         double *zpos) {
-    rd_cell_type &cell = this->cells.at(global_index);
-    rd_cell_assert_center(cell);
+    const point_type center = cell_center(get_corners(this, global_index));
     {
-        *xpos = cell.center.x;
-        *ypos = cell.center.y;
-        *zpos = cell.center.z;
+        *xpos = center.x;
+        *ypos = center.y;
+        *zpos = center.z;
     }
 }
 
@@ -3315,8 +3328,7 @@ void rd::Grid::get_cell_corner_xyz1(size_t global_index, int corner_nr,
                                     double *xpos, double *ypos,
                                     double *zpos) const {
     if ((corner_nr >= 0) && (corner_nr <= 7)) {
-        const rd_cell_type &cell = this->cells.at(global_index);
-        const point_type point = cell.corner_list[corner_nr];
+        const point_type point = get_corners(this, global_index)[corner_nr];
         *xpos = point.x;
         *ypos = point.y;
         *zpos = point.z;
@@ -3325,9 +3337,9 @@ void rd::Grid::get_cell_corner_xyz1(size_t global_index, int corner_nr,
 
 void rd::Grid::export_cell_corners1(size_t global_index, double *x, double *y,
                                     double *z) const {
-    const rd_cell_type &cell = this->cells.at(global_index);
+    const auto corners = get_corners(this, global_index);
     for (int i = 0; i < 8; i++) {
-        const point_type point = cell.corner_list[i];
+        const point_type point = corners[i];
         x[i] = point.x;
         y[i] = point.y;
         z[i] = point.z;
@@ -3377,18 +3389,16 @@ void rd::Grid::get_corner_xyz(size_t i, size_t j, size_t k, double *xpos,
 }
 
 double rd::Grid::get_cdepth1(size_t global_index) {
-    rd_cell_type &cell = this->cells.at(global_index);
-    rd_cell_assert_center(cell);
-    return cell.center.z;
+    return cell_center(get_corners(this, global_index)).z;
 }
 
 /** Returns the depth of the top surface of the cell. */
 static double get_top1(const rd::Grid *grid, size_t global_index) {
-    const rd_cell_type &cell = grid->cells.at(global_index);
+    const auto corners = get_corners(grid, global_index);
     double depth = 0;
 
     for (int i = 0; i < 4; i++)
-        depth += cell.corner_list[i].z;
+        depth += corners[i].z;
 
     return depth * 0.25;
 }
@@ -3400,11 +3410,11 @@ static double get_top3(const rd::Grid *grid, size_t i, size_t j, size_t k) {
 
 /** Returns the depth of the bottom surface of the cell. */
 static double get_bottom1(const rd::Grid *grid, size_t global_index) {
-    const rd_cell_type &cell = grid->cells.at(global_index);
+    const auto corners = get_corners(grid, global_index);
     double depth = 0;
 
     for (int i = 0; i < 4; i++)
-        depth += cell.corner_list[i + 4].z;
+        depth += corners[i + 4].z;
 
     return depth * 0.25;
 }
@@ -3455,11 +3465,11 @@ double rd::Grid::get_top1A(size_t active_index) const {
 }
 
 double rd::Grid::get_cell_dz1(size_t global_index) const {
-    const rd_cell_type &cell = this->cells.at(global_index);
+    const auto corners = get_corners(this, global_index);
     double dz = 0;
 
     for (int i = 0; i < 4; i++)
-        dz += (cell.corner_list[i + 4].z - cell.corner_list[i].z);
+        dz += (corners[i + 4].z - corners[i].z);
 
     return dz * 0.25;
 }
@@ -3469,13 +3479,13 @@ double rd::Grid::get_cell_thickness1(size_t global_index) const {
 }
 
 double rd::Grid::get_cell_dx1(size_t global_index) const {
-    const rd_cell_type &cell = this->cells.at(global_index);
+    const auto corners = get_corners(this, global_index);
     double dx = 0;
     double dy = 0;
 
     for (int c = 1; c < 8; c += 2) {
-        dx += cell.corner_list[c].x - cell.corner_list[c - 1].x;
-        dy += cell.corner_list[c].y - cell.corner_list[c - 1].y;
+        dx += corners[c].x - corners[c - 1].x;
+        dy += corners[c].y - corners[c - 1].y;
     }
     dx *= 0.25;
     dy *= 0.25;
@@ -3484,7 +3494,7 @@ double rd::Grid::get_cell_dx1(size_t global_index) const {
 }
 
 double rd::Grid::get_cell_dy1(size_t global_index) const {
-    const rd_cell_type &cell = this->cells.at(global_index);
+    const auto corners = get_corners(this, global_index);
     double dx = 0;
     double dy = 0;
 
@@ -3492,8 +3502,8 @@ double rd::Grid::get_cell_dy1(size_t global_index) const {
         for (int i = 0; i < 2; i++) {
             int c1 = i + k * 4;
             int c2 = c1 + 2;
-            dx += cell.corner_list[c2].x - cell.corner_list[c1].x;
-            dy += cell.corner_list[c2].y - cell.corner_list[c1].y;
+            dx += corners[c2].x - corners[c1].x;
+            dy += corners[c2].y - corners[c1].y;
         }
     }
     dx *= 0.25;
@@ -3604,8 +3614,7 @@ bool rd::Grid::cell_regular1(size_t global_index) {
 }
 
 double rd::Grid::get_cell_volume1(size_t global_index) const {
-    const rd_cell_type &cell = this->cells.at(global_index);
-    return rd_cell_get_volume(cell);
+    return rd_cell_get_volume(get_corners(this, global_index));
 }
 
 double rd::Grid::get_cell_volume1A(size_t active_index) const {
@@ -3884,9 +3893,8 @@ static void fwrite_GRID__(const rd::Grid *grid, int coords_size,
         for (size_t j = 0; j < grid->ny; j++) {
             for (size_t i = 0; i < grid->nx; i++) {
                 size_t global_index = get_global_index__(grid, i, j, k);
-                const rd_cell_type &cell = grid->cells.at(global_index);
 
-                rd_cell_fwrite_GRID(grid, cell, false, coords_size, i, j, k,
+                rd_cell_fwrite_GRID(grid, false, coords_size, i, j, k,
                                     global_index, coords_kw, corners_kw,
                                     fortio);
             }
@@ -3899,9 +3907,8 @@ static void fwrite_GRID__(const rd::Grid *grid, int coords_size,
                 for (size_t i = 0; i < grid->nx; i++) {
                     size_t global_index =
                         get_global_index__(grid, i, j, k - grid->nz);
-                    const rd_cell_type &cell = grid->cells.at(global_index);
 
-                    rd_cell_fwrite_GRID(grid, cell, true, coords_size, i, j, k,
+                    rd_cell_fwrite_GRID(grid, true, coords_size, i, j, k,
                                         global_index, coords_kw, corners_kw,
                                         fortio);
                 }
@@ -4022,8 +4029,8 @@ static bool init_coord_section__(const rd::Grid *grid, size_t i, size_t j,
         point_type top_point;
         point_type bottom_point;
 
-        const rd_cell_type &bottom_cell = grid->cells.at(*bottom_index);
-        const rd_cell_type &top_cell = grid->cells.at(*top_index);
+        const auto bottom_corners = get_corners(grid, *bottom_index);
+        const auto top_corners = get_corners(grid, *top_index);
 
         // 2---3
         // |   |
@@ -4032,9 +4039,8 @@ static bool init_coord_section__(const rd::Grid *grid, size_t i, size_t j,
         size_t coord_offset =
             6 * ((j + j_corner) * (grid->nx + 1) + (i + i_corner));
         {
-            point_copy_values(&top_point, &top_cell.corner_list[corner_index]);
-            point_copy_values(&bottom_point,
-                              &bottom_cell.corner_list[corner_index + 4]);
+            point_copy_values(&top_point, &top_corners[corner_index]);
+            point_copy_values(&bottom_point, &bottom_corners[corner_index + 4]);
 
             if ((top_point.z == bottom_point.z) && (force_set == false)) {
                 return false;
@@ -4107,14 +4113,6 @@ void rd::Grid::init_coord_data(float *coord) const {
     }
 }
 
-static void assert_coord_kw(rd::Grid *grid) {
-    if (!grid->coord_kw) {
-        grid->coord_kw = std::make_unique<rd::KW>(
-            COORD_KW, grid->get_coord_size(), RD_FLOAT);
-        grid->init_coord_data(grid->coord_kw->get_vector<float>().data());
-    }
-}
-
 static void init_zcorn_data__(const rd::Grid *grid, float *zcorn_float,
                               double *zcorn_double) {
     const size_t nx = grid->nx;
@@ -4124,13 +4122,13 @@ static void init_zcorn_data__(const rd::Grid *grid, float *zcorn_float,
         for (size_t i = 0; i < nx; i++) {
             for (size_t k = 0; k < nz; k++) {
                 const size_t cell_index = grid->get_global_index3(i, j, k);
-                const rd_cell_type &cell = grid->cells.at(cell_index);
+                const auto corners = get_corners(grid, cell_index);
 
                 for (size_t l = 0; l < 2; l++) {
-                    point_type p0 = cell.corner_list[4 * l];
-                    point_type p1 = cell.corner_list[4 * l + 1];
-                    point_type p2 = cell.corner_list[4 * l + 2];
-                    point_type p3 = cell.corner_list[4 * l + 3];
+                    point_type p0 = corners[4 * l];
+                    point_type p1 = corners[4 * l + 1];
+                    point_type p2 = corners[4 * l + 2];
+                    point_type p3 = corners[4 * l + 3];
 
                     size_t z1 =
                         k * 8 * nx * ny + j * 4 * nx + 2 * i + l * 4 * nx * ny;
@@ -4172,9 +4170,6 @@ std::unique_ptr<rd::KW> rd::Grid::alloc_zcorn_kw() const {
 }
 
 std::unique_ptr<rd::KW> rd::Grid::alloc_coord_kw() const {
-    if (this->coord_kw)
-        return std::make_unique<rd::KW>(*this->coord_kw.get());
-
     auto coord_kw = std::make_unique<rd::KW>(
         COORD_KW, RD_GRID_COORD_SIZE(this->nx, this->ny), RD_FLOAT);
     this->init_coord_data(coord_kw->get_vector<float>().data());
@@ -4372,9 +4367,9 @@ static void fwrite_EGRID__(rd::Grid *grid, ERT::FortIO &fortio,
     fwrite_gridhead_kw(grid->nx, grid->ny, grid->nz, grid->lgr_nr, fortio);
     // Writing main grid data
     {
-        assert_coord_kw(grid);
         {
-            rd::KW coord_kw{*grid->coord_kw.get()};
+            auto coord_kw_ptr = grid->alloc_coord_kw();
+            rd::KW &coord_kw = *coord_kw_ptr;
             auto zcorn_kw = grid->alloc_zcorn_kw();
 
             if (output_unit != grid->unit_system) {

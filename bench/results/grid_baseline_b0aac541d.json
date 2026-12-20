@@ -1,0 +1,952 @@
+{
+    "machine_info": {
+        "node": "copilot-resdata",
+        "processor": "",
+        "machine": "x86_64",
+        "python_compiler": "Clang 23.1.3 ",
+        "python_implementation": "CPython",
+        "python_implementation_version": "3.14.11",
+        "python_version": "3.14.11",
+        "python_build": [
+            "main",
+            "Dec 15 2026 20:42:21"
+        ],
+        "release": "7.0.14-sailor.15-x86_64-4k",
+        "system": "Linux",
+        "cpu": {
+            "python_version": "3.14.11.final.0 (64 bit)",
+            "cpuinfo_version": [
+                10,
+                1,
+                1
+            ],
+            "cpuinfo_version_string": "10.1.1",
+            "arch": "X86_64",
+            "bits": 64,
+            "count": 12,
+            "arch_string_raw": "x86_64",
+            "vendor_id_raw": "GenuineIntel",
+            "brand_raw": "Intel(R) Xeon(R) Processor",
+            "hz_advertised_friendly": "2.5920 GHz",
+            "hz_actual_friendly": "2.5920 GHz",
+            "hz_advertised": [
+                2591998000,
+                0
+            ],
+            "hz_actual": [
+                2591998000,
+                0
+            ],
+            "stepping": 10,
+            "model": 158,
+            "family": 6,
+            "flags": [
+                "3dnowprefetch",
+                "abm",
+                "adx",
+                "aes",
+                "apic",
+                "arat",
+                "arch_capabilities",
+                "avx",
+                "avx2",
+                "bmi1",
+                "bmi2",
+                "clflush",
+                "clflushopt",
+                "cmov",
+                "constant_tsc",
+                "cpuid",
+                "cpuid_fault",
+                "cx16",
+                "cx8",
+                "de",
+                "erms",
+                "f16c",
+                "flush_l1d",
+                "fma",
+                "fpu",
+                "fsgsbase",
+                "fxsr",
+                "ht",
+                "hypervisor",
+                "ibpb",
+                "ibrs",
+                "invpcid",
+                "lahf_lm",
+                "lm",
+                "mca",
+                "mce",
+                "md_clear",
+                "mmx",
+                "movbe",
+                "mpx",
+                "msr",
+                "mtrr",
+                "nonstop_tsc",
+                "nopl",
+                "nx",
+                "osxsave",
+                "pae",
+                "pat",
+                "pcid",
+                "pclmulqdq",
+                "pdpe1gb",
+                "pge",
+                "pni",
+                "popcnt",
+                "pse",
+                "pse36",
+                "pti",
+                "rdrand",
+                "rdrnd",
+                "rdseed",
+                "rdtscp",
+                "rep_good",
+                "sep",
+                "smap",
+                "smep",
+                "ss",
+                "ssbd",
+                "sse",
+                "sse2",
+                "sse4_1",
+                "sse4_2",
+                "ssse3",
+                "stibp",
+                "syscall",
+                "tsc",
+                "tsc_adjust",
+                "tsc_deadline_timer",
+                "tsc_known_freq",
+                "tscdeadline",
+                "umip",
+                "vme",
+                "x2apic",
+                "xgetbv1",
+                "xsave",
+                "xsavec",
+                "xsaveopt",
+                "xsaves",
+                "xtopology"
+            ],
+            "l3_cache_size": 9437184,
+            "l2_cache_size": 3145728,
+            "l1_data_cache_size": 393216,
+            "l1_instruction_cache_size": 393216,
+            "l2_cache_line_size": 256,
+            "l2_cache_associativity": 6
+        }
+    },
+    "commit_info": {
+        "id": "b0aac541d7705fb99de3c57e6354aaf0425634bd",
+        "time": "2026-12-20T17:29:18+01:00",
+        "author_time": "2026-12-20T17:29:18+01:00",
+        "dirty": true,
+        "project": "resdata",
+        "branch": "rd-grid-class-2"
+    },
+    "benchmarks": [
+        {
+            "group": null,
+            "name": "test_that_reading_a_grid_can_be_benchmarked[GRID]",
+            "fullname": "tests/rd_tests/test_grid_benchmark.py::test_that_reading_a_grid_can_be_benchmarked[GRID]",
+            "params": {
+                "kind": "GRID"
+            },
+            "param": "GRID",
+            "extra_info": {
+                "file_size_mib": 12.359783172607422,
+                "peak_memory_mib": 72.24609375
+            },
+            "options": {
+                "disable_gc": false,
+                "timer": "perf_counter",
+                "min_rounds": 5,
+                "max_time": 1.0,
+                "min_time": 5e-06,
+                "precision": null,
+                "confidence": null,
+                "warmup": false
+            },
+            "stats": {
+                "min": 0.380766881999989,
+                "max": 0.5158415259998037,
+                "mean": 0.4261820830000033,
+                "stddev": 0.05280846801189093,
+                "rounds": 5,
+                "median": 0.4107520500001556,
+                "iqr": 0.05499156024995955,
+                "q1": 0.39341150475001996,
+                "q3": 0.4484030649999795,
+                "iqr_outliers": 0,
+                "stddev_outliers": 1,
+                "outliers": "1;0",
+                "ld15iqr": 0.380766881999989,
+                "hd15iqr": 0.5158415259998037,
+                "ops": 2.3464149242519707,
+                "total": 2.1309104150000167,
+                "data": [
+                    0.5158415259998037,
+                    0.4107520500001556,
+                    0.3976263790000303,
+                    0.4259235780000381,
+                    0.380766881999989
+                ],
+                "iterations": 1
+            }
+        },
+        {
+            "group": null,
+            "name": "test_that_reading_a_grid_can_be_benchmarked[EGRID]",
+            "fullname": "tests/rd_tests/test_grid_benchmark.py::test_that_reading_a_grid_can_be_benchmarked[EGRID]",
+            "params": {
+                "kind": "EGRID"
+            },
+            "param": "EGRID",
+            "extra_info": {
+                "file_size_mib": 2.563323974609375,
+                "peak_memory_mib": 26.8046875
+            },
+            "options": {
+                "disable_gc": false,
+                "timer": "perf_counter",
+                "min_rounds": 5,
+                "max_time": 1.0,
+                "min_time": 5e-06,
+                "precision": null,
+                "confidence": null,
+                "warmup": false
+            },
+            "stats": {
+                "min": 0.011115403000076185,
+                "max": 0.02257618499970704,
+                "mean": 0.01215833451347813,
+                "stddev": 0.0018603054846623147,
+                "rounds": 37,
+                "median": 0.011751310999898124,
+                "iqr": 0.0005655467499536826,
+                "q1": 0.011500339500003065,
+                "q3": 0.012065886249956748,
+                "iqr_outliers": 3,
+                "stddev_outliers": 2,
+                "outliers": "2;3",
+                "ld15iqr": 0.011115403000076185,
+                "hd15iqr": 0.012812249999569758,
+                "ops": 82.24810716397458,
+                "total": 0.4498583769986908,
+                "data": [
+                    0.014137401999960275,
+                    0.012265102000128536,
+                    0.012140172999806964,
+                    0.01261332699959894,
+                    0.01155405300005441,
+                    0.011367820000032225,
+                    0.011715065999851504,
+                    0.011958540999785328,
+                    0.011923490000299353,
+                    0.012812249999569758,
+                    0.011711635000210663,
+                    0.012035611000101198,
+                    0.011624967999978253,
+                    0.011425089000113076,
+                    0.012041124000006675,
+                    0.02257618499970704,
+                    0.01235995000024559,
+                    0.011360296000020753,
+                    0.01135679099979825,
+                    0.011525422999966395,
+                    0.011115403000076185,
+                    0.011318445999677351,
+                    0.011761684999783029,
+                    0.012730635000025359,
+                    0.011751310999898124,
+                    0.011914787000023352,
+                    0.011821312999927613,
+                    0.011200801999621035,
+                    0.011736211999959778,
+                    0.011606340000071214,
+                    0.011227076000068337,
+                    0.013104063999890059,
+                    0.011774748999869189,
+                    0.011788823000188131,
+                    0.011272460999862233,
+                    0.011649192000277253,
+                    0.011580782000237377
+                ],
+                "iterations": 1
+            }
+        },
+        {
+            "group": null,
+            "name": "test_that_reading_a_grid_can_be_benchmarked[GRDECL_sparse]",
+            "fullname": "tests/rd_tests/test_grid_benchmark.py::test_that_reading_a_grid_can_be_benchmarked[GRDECL_sparse]",
+            "params": {
+                "kind": "GRDECL_sparse"
+            },
+            "param": "GRDECL_sparse",
+            "extra_info": {
+                "file_size_mib": 0.08971691131591797,
+                "peak_memory_mib": 27.09375
+            },
+            "options": {
+                "disable_gc": false,
+                "timer": "perf_counter",
+                "min_rounds": 5,
+                "max_time": 1.0,
+                "min_time": 5e-06,
+                "precision": null,
+                "confidence": null,
+                "warmup": false
+            },
+            "stats": {
+                "min": 0.07259186400006001,
+                "max": 0.08835264199979065,
+                "mean": 0.07588302750004264,
+                "stddev": 0.0052492935060317126,
+                "rounds": 14,
+                "median": 0.07352416300000186,
+                "iqr": 0.002992187999552698,
+                "q1": 0.07290390800017121,
+                "q3": 0.07589609599972391,
+                "iqr_outliers": 2,
+                "stddev_outliers": 2,
+                "outliers": "2;2",
+                "ld15iqr": 0.07259186400006001,
+                "hd15iqr": 0.07685502200001793,
+                "ops": 13.178177425768075,
+                "total": 1.062362385000597,
+                "data": [
+                    0.07554812300031699,
+                    0.08738565899966488,
+                    0.07389680000005683,
+                    0.0727401720000671,
+                    0.0731515259999469,
+                    0.072884305000116,
+                    0.07304829300028359,
+                    0.07685502200001793,
+                    0.08835264199979065,
+                    0.07305922200021087,
+                    0.07290390800017121,
+                    0.07259186400006001,
+                    0.07589609599972391,
+                    0.07404875300017011
+                ],
+                "iterations": 1
+            }
+        },
+        {
+            "group": null,
+            "name": "test_that_reading_a_grid_can_be_benchmarked[GRDECL_partial_compression]",
+            "fullname": "tests/rd_tests/test_grid_benchmark.py::test_that_reading_a_grid_can_be_benchmarked[GRDECL_partial_compression]",
+            "params": {
+                "kind": "GRDECL_partial_compression"
+            },
+            "param": "GRDECL_partial_compression",
+            "extra_info": {
+                "file_size_mib": 4.1469621658325195,
+                "peak_memory_mib": 28.625
+            },
+            "options": {
+                "disable_gc": false,
+                "timer": "perf_counter",
+                "min_rounds": 5,
+                "max_time": 1.0,
+                "min_time": 5e-06,
+                "precision": null,
+                "confidence": null,
+                "warmup": false
+            },
+            "stats": {
+                "min": 1.0858369859997765,
+                "max": 1.1718233040000996,
+                "mean": 1.1261280102000455,
+                "stddev": 0.030635671001228673,
+                "rounds": 5,
+                "median": 1.1255166400001144,
+                "iqr": 0.027391706249886738,
+                "q1": 1.11131035350013,
+                "q3": 1.1387020597500168,
+                "iqr_outliers": 0,
+                "stddev_outliers": 2,
+                "outliers": "2;0",
+                "ld15iqr": 1.0858369859997765,
+                "hd15iqr": 1.1718233040000996,
+                "ops": 0.8879985143273009,
+                "total": 5.630640051000228,
+                "data": [
+                    1.1255166400001144,
+                    1.1718233040000996,
+                    1.0858369859997765,
+                    1.1276616449999892,
+                    1.119801476000248
+                ],
+                "iterations": 1
+            }
+        },
+        {
+            "group": null,
+            "name": "test_that_reading_a_grid_can_be_benchmarked[GRDECL_uncompressed]",
+            "fullname": "tests/rd_tests/test_grid_benchmark.py::test_that_reading_a_grid_can_be_benchmarked[GRDECL_uncompressed]",
+            "params": {
+                "kind": "GRDECL_uncompressed"
+            },
+            "param": "GRDECL_uncompressed",
+            "extra_info": {
+                "file_size_mib": 4.834731101989746,
+                "peak_memory_mib": 28.36328125
+            },
+            "options": {
+                "disable_gc": false,
+                "timer": "perf_counter",
+                "min_rounds": 5,
+                "max_time": 1.0,
+                "min_time": 5e-06,
+                "precision": null,
+                "confidence": null,
+                "warmup": false
+            },
+            "stats": {
+                "min": 1.3162058739999338,
+                "max": 1.4724426189995938,
+                "mean": 1.4055696979999994,
+                "stddev": 0.0672479089457664,
+                "rounds": 5,
+                "median": 1.4267873230000987,
+                "iqr": 0.11539906425014124,
+                "q1": 1.3455362822500092,
+                "q3": 1.4609353465001504,
+                "iqr_outliers": 0,
+                "stddev_outliers": 1,
+                "outliers": "1;0",
+                "ld15iqr": 1.3162058739999338,
+                "hd15iqr": 1.4724426189995938,
+                "ops": 0.7114552920590925,
+                "total": 7.027848489999997,
+                "data": [
+                    1.4267873230000987,
+                    1.3553130850000343,
+                    1.457099589000336,
+                    1.4724426189995938,
+                    1.3162058739999338
+                ],
+                "iterations": 1
+            }
+        },
+        {
+            "group": null,
+            "name": "test_that_find_cell_can_be_benchmarked[GRID]",
+            "fullname": "tests/rd_tests/test_grid_benchmark.py::test_that_find_cell_can_be_benchmarked[GRID]",
+            "params": {
+                "kind": "GRID"
+            },
+            "param": "GRID",
+            "extra_info": {
+                "file_size_mib": 12.359783172607422,
+                "peak_memory_mib": 1.00390625
+            },
+            "options": {
+                "disable_gc": false,
+                "timer": "perf_counter",
+                "min_rounds": 5,
+                "max_time": 1.0,
+                "min_time": 5e-06,
+                "precision": null,
+                "confidence": null,
+                "warmup": false
+            },
+            "stats": {
+                "min": 2.3849585759999172,
+                "max": 2.7904474340002707,
+                "mean": 2.56408949000006,
+                "stddev": 0.14829319037154542,
+                "rounds": 5,
+                "median": 2.5636428050001996,
+                "iqr": 0.16450847975022498,
+                "q1": 2.470195999499879,
+                "q3": 2.6347044792501038,
+                "iqr_outliers": 0,
+                "stddev_outliers": 2,
+                "outliers": "2;0",
+                "ld15iqr": 2.3849585759999172,
+                "hd15iqr": 2.7904474340002707,
+                "ops": 0.3900019885811304,
+                "total": 12.820447450000302,
+                "data": [
+                    2.3849585759999172,
+                    2.498608473999866,
+                    2.5636428050001996,
+                    2.582790161000048,
+                    2.7904474340002707
+                ],
+                "iterations": 1
+            }
+        },
+        {
+            "group": null,
+            "name": "test_that_find_cell_can_be_benchmarked[EGRID]",
+            "fullname": "tests/rd_tests/test_grid_benchmark.py::test_that_find_cell_can_be_benchmarked[EGRID]",
+            "params": {
+                "kind": "EGRID"
+            },
+            "param": "EGRID",
+            "extra_info": {
+                "file_size_mib": 2.563323974609375,
+                "peak_memory_mib": 1.0078125
+            },
+            "options": {
+                "disable_gc": false,
+                "timer": "perf_counter",
+                "min_rounds": 5,
+                "max_time": 1.0,
+                "min_time": 5e-06,
+                "precision": null,
+                "confidence": null,
+                "warmup": false
+            },
+            "stats": {
+                "min": 2.5568514759997925,
+                "max": 2.6529271829999743,
+                "mean": 2.597161230199981,
+                "stddev": 0.03484306289756107,
+                "rounds": 5,
+                "median": 2.590927716000351,
+                "iqr": 0.03073154825005986,
+                "q1": 2.5802689742498615,
+                "q3": 2.6110005224999213,
+                "iqr_outliers": 0,
+                "stddev_outliers": 2,
+                "outliers": "2;0",
+                "ld15iqr": 2.5568514759997925,
+                "hd15iqr": 2.6529271829999743,
+                "ops": 0.3850357799785114,
+                "total": 12.985806150999906,
+                "data": [
+                    2.5970249689999036,
+                    2.590927716000351,
+                    2.5568514759997925,
+                    2.6529271829999743,
+                    2.5880748069998845
+                ],
+                "iterations": 1
+            }
+        },
+        {
+            "group": null,
+            "name": "test_that_find_cell_can_be_benchmarked[GRDECL_sparse]",
+            "fullname": "tests/rd_tests/test_grid_benchmark.py::test_that_find_cell_can_be_benchmarked[GRDECL_sparse]",
+            "params": {
+                "kind": "GRDECL_sparse"
+            },
+            "param": "GRDECL_sparse",
+            "extra_info": {
+                "file_size_mib": 0.08971691131591797,
+                "peak_memory_mib": 0.6484375
+            },
+            "options": {
+                "disable_gc": false,
+                "timer": "perf_counter",
+                "min_rounds": 5,
+                "max_time": 1.0,
+                "min_time": 5e-06,
+                "precision": null,
+                "confidence": null,
+                "warmup": false
+            },
+            "stats": {
+                "min": 2.434768159000214,
+                "max": 2.891772553999999,
+                "mean": 2.630727021799976,
+                "stddev": 0.18085209123959856,
+                "rounds": 5,
+                "median": 2.55218208999986,
+                "iqr": 0.25665396474994395,
+                "q1": 2.5155827214999817,
+                "q3": 2.7722366862499257,
+                "iqr_outliers": 0,
+                "stddev_outliers": 2,
+                "outliers": "2;0",
+                "ld15iqr": 2.434768159000214,
+                "hd15iqr": 2.891772553999999,
+                "ops": 0.38012305788982537,
+                "total": 13.153635108999879,
+                "data": [
+                    2.891772553999999,
+                    2.55218208999986,
+                    2.732391396999901,
+                    2.434768159000214,
+                    2.5425209089999043
+                ],
+                "iterations": 1
+            }
+        },
+        {
+            "group": null,
+            "name": "test_that_find_cell_can_be_benchmarked[GRDECL_partial_compression]",
+            "fullname": "tests/rd_tests/test_grid_benchmark.py::test_that_find_cell_can_be_benchmarked[GRDECL_partial_compression]",
+            "params": {
+                "kind": "GRDECL_partial_compression"
+            },
+            "param": "GRDECL_partial_compression",
+            "extra_info": {
+                "file_size_mib": 4.1469621658325195,
+                "peak_memory_mib": 0.6328125
+            },
+            "options": {
+                "disable_gc": false,
+                "timer": "perf_counter",
+                "min_rounds": 5,
+                "max_time": 1.0,
+                "min_time": 5e-06,
+                "precision": null,
+                "confidence": null,
+                "warmup": false
+            },
+            "stats": {
+                "min": 2.9021974140000566,
+                "max": 3.8772025929997653,
+                "mean": 3.419669007000084,
+                "stddev": 0.45340376427916707,
+                "rounds": 5,
+                "median": 3.6499390090002635,
+                "iqr": 0.80264502849991,
+                "q1": 2.9469797437501484,
+                "q3": 3.7496247722500584,
+                "iqr_outliers": 0,
+                "stddev_outliers": 3,
+                "outliers": "3;0",
+                "ld15iqr": 2.9021974140000566,
+                "hd15iqr": 3.8772025929997653,
+                "ops": 0.29242596226505946,
+                "total": 17.09834503500042,
+                "data": [
+                    2.9021974140000566,
+                    2.961907187000179,
+                    3.6499390090002635,
+                    3.707098832000156,
+                    3.8772025929997653
+                ],
+                "iterations": 1
+            }
+        },
+        {
+            "group": null,
+            "name": "test_that_find_cell_can_be_benchmarked[GRDECL_uncompressed]",
+            "fullname": "tests/rd_tests/test_grid_benchmark.py::test_that_find_cell_can_be_benchmarked[GRDECL_uncompressed]",
+            "params": {
+                "kind": "GRDECL_uncompressed"
+            },
+            "param": "GRDECL_uncompressed",
+            "extra_info": {
+                "file_size_mib": 4.834731101989746,
+                "peak_memory_mib": 0.62890625
+            },
+            "options": {
+                "disable_gc": false,
+                "timer": "perf_counter",
+                "min_rounds": 5,
+                "max_time": 1.0,
+                "min_time": 5e-06,
+                "precision": null,
+                "confidence": null,
+                "warmup": false
+            },
+            "stats": {
+                "min": 3.11845286200014,
+                "max": 3.7042224840001836,
+                "mean": 3.368854362999991,
+                "stddev": 0.25934079698643653,
+                "rounds": 5,
+                "median": 3.2740035739998348,
+                "iqr": 0.4553338677503689,
+                "q1": 3.1555148199997802,
+                "q3": 3.610848687750149,
+                "iqr_outliers": 0,
+                "stddev_outliers": 1,
+                "outliers": "1;0",
+                "ld15iqr": 3.11845286200014,
+                "hd15iqr": 3.7042224840001836,
+                "ops": 0.2968368152042916,
+                "total": 16.844271814999956,
+                "data": [
+                    3.11845286200014,
+                    3.1678688059996603,
+                    3.7042224840001836,
+                    3.5797240890001376,
+                    3.2740035739998348
+                ],
+                "iterations": 1
+            }
+        },
+        {
+            "group": null,
+            "name": "test_that_cell_volume_over_all_cells_can_be_benchmarked[GRID]",
+            "fullname": "tests/rd_tests/test_grid_benchmark.py::test_that_cell_volume_over_all_cells_can_be_benchmarked[GRID]",
+            "params": {
+                "kind": "GRID"
+            },
+            "param": "GRID",
+            "extra_info": {
+                "file_size_mib": 12.359783172607422,
+                "peak_memory_mib": 0.00390625
+            },
+            "options": {
+                "disable_gc": false,
+                "timer": "perf_counter",
+                "min_rounds": 5,
+                "max_time": 1.0,
+                "min_time": 5e-06,
+                "precision": null,
+                "confidence": null,
+                "warmup": false
+            },
+            "stats": {
+                "min": 0.12446233099990422,
+                "max": 0.20173579300035271,
+                "mean": 0.1557892785555042,
+                "stddev": 0.021333643686582058,
+                "rounds": 9,
+                "median": 0.15168049200019595,
+                "iqr": 0.018829450000112047,
+                "q1": 0.14577778649982065,
+                "q3": 0.1646072364999327,
+                "iqr_outliers": 1,
+                "stddev_outliers": 2,
+                "outliers": "2;1",
+                "ld15iqr": 0.12446233099990422,
+                "hd15iqr": 0.16957223500003238,
+                "ops": 6.418926958723431,
+                "total": 1.4021035069995378,
+                "data": [
+                    0.12446233099990422,
+                    0.15265561799969873,
+                    0.16957223500003238,
+                    0.16295223699989947,
+                    0.1488550649996796,
+                    0.14646070499975394,
+                    0.14372903100002077,
+                    0.15168049200019595,
+                    0.20173579300035271
+                ],
+                "iterations": 1
+            }
+        },
+        {
+            "group": null,
+            "name": "test_that_cell_volume_over_all_cells_can_be_benchmarked[EGRID]",
+            "fullname": "tests/rd_tests/test_grid_benchmark.py::test_that_cell_volume_over_all_cells_can_be_benchmarked[EGRID]",
+            "params": {
+                "kind": "EGRID"
+            },
+            "param": "EGRID",
+            "extra_info": {
+                "file_size_mib": 2.563323974609375,
+                "peak_memory_mib": 0.00390625
+            },
+            "options": {
+                "disable_gc": false,
+                "timer": "perf_counter",
+                "min_rounds": 5,
+                "max_time": 1.0,
+                "min_time": 5e-06,
+                "precision": null,
+                "confidence": null,
+                "warmup": false
+            },
+            "stats": {
+                "min": 0.14239292499996736,
+                "max": 0.22474148499986768,
+                "mean": 0.1770086319999109,
+                "stddev": 0.02848538571495506,
+                "rounds": 8,
+                "median": 0.17563999349999904,
+                "iqr": 0.03919510950026961,
+                "q1": 0.15481610999972872,
+                "q3": 0.19401121949999833,
+                "iqr_outliers": 0,
+                "stddev_outliers": 4,
+                "outliers": "4;0",
+                "ld15iqr": 0.14239292499996736,
+                "hd15iqr": 0.22474148499986768,
+                "ops": 5.649442000096941,
+                "total": 1.4160690559992872,
+                "data": [
+                    0.17177093899999818,
+                    0.14384239799983334,
+                    0.1795090479999999,
+                    0.14239292499996736,
+                    0.1657898219996241,
+                    0.20753020099982677,
+                    0.22474148499986768,
+                    0.1804922380001699
+                ],
+                "iterations": 1
+            }
+        },
+        {
+            "group": null,
+            "name": "test_that_cell_volume_over_all_cells_can_be_benchmarked[GRDECL_sparse]",
+            "fullname": "tests/rd_tests/test_grid_benchmark.py::test_that_cell_volume_over_all_cells_can_be_benchmarked[GRDECL_sparse]",
+            "params": {
+                "kind": "GRDECL_sparse"
+            },
+            "param": "GRDECL_sparse",
+            "extra_info": {
+                "file_size_mib": 0.08971691131591797,
+                "peak_memory_mib": 0.0
+            },
+            "options": {
+                "disable_gc": false,
+                "timer": "perf_counter",
+                "min_rounds": 5,
+                "max_time": 1.0,
+                "min_time": 5e-06,
+                "precision": null,
+                "confidence": null,
+                "warmup": false
+            },
+            "stats": {
+                "min": 0.09725285100012115,
+                "max": 0.14830552400007946,
+                "mean": 0.10847026110004662,
+                "stddev": 0.015962536232256994,
+                "rounds": 10,
+                "median": 0.09987532150012157,
+                "iqr": 0.012273045000256388,
+                "q1": 0.09926404899988484,
+                "q3": 0.11153709400014122,
+                "iqr_outliers": 1,
+                "stddev_outliers": 1,
+                "outliers": "1;1",
+                "ld15iqr": 0.09725285100012115,
+                "hd15iqr": 0.12146031499969467,
+                "ops": 9.2191167409255,
+                "total": 1.0847026110004663,
+                "data": [
+                    0.10861805000013192,
+                    0.14830552400007946,
+                    0.09725285100012115,
+                    0.09998098699998081,
+                    0.09904924200009191,
+                    0.09926404899988484,
+                    0.11153709400014122,
+                    0.12146031499969467,
+                    0.09946484300007796,
+                    0.09976965600026233
+                ],
+                "iterations": 1
+            }
+        },
+        {
+            "group": null,
+            "name": "test_that_cell_volume_over_all_cells_can_be_benchmarked[GRDECL_partial_compression]",
+            "fullname": "tests/rd_tests/test_grid_benchmark.py::test_that_cell_volume_over_all_cells_can_be_benchmarked[GRDECL_partial_compression]",
+            "params": {
+                "kind": "GRDECL_partial_compression"
+            },
+            "param": "GRDECL_partial_compression",
+            "extra_info": {
+                "file_size_mib": 4.1469621658325195,
+                "peak_memory_mib": 0.0
+            },
+            "options": {
+                "disable_gc": false,
+                "timer": "perf_counter",
+                "min_rounds": 5,
+                "max_time": 1.0,
+                "min_time": 5e-06,
+                "precision": null,
+                "confidence": null,
+                "warmup": false
+            },
+            "stats": {
+                "min": 0.0963104630000089,
+                "max": 0.11923666199982108,
+                "mean": 0.1046540947273074,
+                "stddev": 0.008127809021564916,
+                "rounds": 11,
+                "median": 0.1003747879999537,
+                "iqr": 0.015017303250033365,
+                "q1": 0.09781445074997919,
+                "q3": 0.11283175400001255,
+                "iqr_outliers": 0,
+                "stddev_outliers": 4,
+                "outliers": "4;0",
+                "ld15iqr": 0.0963104630000089,
+                "hd15iqr": 0.11923666199982108,
+                "ops": 9.555287851905426,
+                "total": 1.1511950420003814,
+                "data": [
+                    0.0963104630000089,
+                    0.10939718300005552,
+                    0.10014740400038136,
+                    0.09740742199983288,
+                    0.09903553700041812,
+                    0.1003747879999537,
+                    0.09723641399978078,
+                    0.11417461000019102,
+                    0.10389794799993979,
+                    0.11397661099999823,
+                    0.11923666199982108
+                ],
+                "iterations": 1
+            }
+        },
+        {
+            "group": null,
+            "name": "test_that_cell_volume_over_all_cells_can_be_benchmarked[GRDECL_uncompressed]",
+            "fullname": "tests/rd_tests/test_grid_benchmark.py::test_that_cell_volume_over_all_cells_can_be_benchmarked[GRDECL_uncompressed]",
+            "params": {
+                "kind": "GRDECL_uncompressed"
+            },
+            "param": "GRDECL_uncompressed",
+            "extra_info": {
+                "file_size_mib": 4.834731101989746,
+                "peak_memory_mib": 0.0
+            },
+            "options": {
+                "disable_gc": false,
+                "timer": "perf_counter",
+                "min_rounds": 5,
+                "max_time": 1.0,
+                "min_time": 5e-06,
+                "precision": null,
+                "confidence": null,
+                "warmup": false
+            },
+            "stats": {
+                "min": 0.10347186499984673,
+                "max": 0.12720707600010428,
+                "mean": 0.11005344770001102,
+                "stddev": 0.007820989065190931,
+                "rounds": 10,
+                "median": 0.10678802200004611,
+                "iqr": 0.009208229000705614,
+                "q1": 0.10425551899970742,
+                "q3": 0.11346374800041303,
+                "iqr_outliers": 0,
+                "stddev_outliers": 2,
+                "outliers": "2;0",
+                "ld15iqr": 0.10347186499984673,
+                "hd15iqr": 0.12720707600010428,
+                "ops": 9.086494070825006,
+                "total": 1.1005344770001102,
+                "data": [
+                    0.10750287400014713,
+                    0.10425551899970742,
+                    0.12720707600010428,
+                    0.11929126399991219,
+                    0.10347186499984673,
+                    0.11346374800041303,
+                    0.11009735700008605,
+                    0.10491971500005093,
+                    0.1060731699999451,
+                    0.10425188899989735
+                ],
+                "iterations": 1
+            }
+        }
+    ],
+    "datetime": "2026-12-20T16:33:20.824814+00:00",
+    "version": "5.3.1"
+}

@@ -1,0 +1,44 @@
+...............
+Wrote benchmark data in: bench/results/grid_abstract.json
+------------------- grid benchmark peak memory growth (MiB) --------------------
+EGRID                        cell_volume        0.0
+EGRID                        find_cell          0.9
+EGRID                        read              13.7
+GRDECL_partial_compression   cell_volume        0.0
+GRDECL_partial_compression   find_cell          0.7
+GRDECL_partial_compression   read              23.0
+GRDECL_sparse                cell_volume        0.0
+GRDECL_sparse                find_cell          0.6
+GRDECL_sparse                read              13.8
+GRDECL_uncompressed          cell_volume        0.0
+GRDECL_uncompressed          find_cell          0.6
+GRDECL_uncompressed          read              25.7
+GRID                         cell_volume        0.0
+GRID                         find_cell          1.0
+GRID                         read              63.7
+
+
+------------------------------------------------------------------------------------------------------------------------- benchmark: 15 tests --------------------------------------------------------------------------------------------------------------------------
+Name (time in ms)                                                                              Min                   Max                  Mean              StdDev                Median                 IQR            Outliers       OPS            Rounds  Iterations
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+test_that_reading_a_grid_can_be_benchmarked[EGRID]                                          7.1816 (1.0)         34.9109 (1.0)          8.8158 (1.0)        3.7528 (1.0)          7.8248 (1.0)        0.9890 (1.0)          6;11  113.4329 (1.0)          94           1
+test_that_reading_a_grid_can_be_benchmarked[GRDECL_sparse]                                 67.8373 (9.45)        98.6759 (2.83)        73.3272 (8.32)       9.0429 (2.41)        70.2163 (8.97)       5.3338 (5.39)          2;2   13.6375 (0.12)         15           1
+test_that_cell_volume_over_all_cells_can_be_benchmarked[GRID]                              98.9222 (13.77)      136.4733 (3.91)       106.6109 (12.09)     11.4926 (3.06)       101.5583 (12.98)      8.1258 (8.22)          2;1    9.3799 (0.08)         11           1
+test_that_cell_volume_over_all_cells_can_be_benchmarked[EGRID]                            101.7224 (14.16)      130.0912 (3.73)       111.8377 (12.69)     11.1160 (2.96)       106.0527 (13.55)     15.7178 (15.89)         2;0    8.9415 (0.08)         10           1
+test_that_cell_volume_over_all_cells_can_be_benchmarked[GRDECL_sparse]                    104.3761 (14.53)      133.5312 (3.82)       113.8362 (12.91)     11.0581 (2.95)       109.2545 (13.96)     16.8608 (17.05)         2;0    8.7846 (0.08)         10           1
+test_that_cell_volume_over_all_cells_can_be_benchmarked[GRDECL_partial_compression]       106.2302 (14.79)      138.4205 (3.96)       116.0365 (13.16)     11.2832 (3.01)       110.3284 (14.10)     14.9683 (15.14)         1;0    8.6180 (0.08)          8           1
+test_that_cell_volume_over_all_cells_can_be_benchmarked[GRDECL_uncompressed]              111.7551 (15.56)      126.3526 (3.62)       116.1566 (13.18)      5.0178 (1.34)       115.5956 (14.77)      4.8435 (4.90)          1;1    8.6091 (0.08)          7           1
+test_that_reading_a_grid_can_be_benchmarked[GRID]                                         392.8408 (54.70)      428.2106 (12.27)      412.7968 (46.82)     15.0862 (4.02)       420.0096 (53.68)     24.5371 (24.81)         2;0    2.4225 (0.02)          5           1
+test_that_reading_a_grid_can_be_benchmarked[GRDECL_partial_compression]                 1,057.1594 (147.20)   1,159.4813 (33.21)    1,102.3337 (125.04)    41.6527 (11.10)    1,095.7595 (140.04)    67.6797 (68.44)         2;0    0.9072 (0.01)          5           1
+test_that_reading_a_grid_can_be_benchmarked[GRDECL_uncompressed]                        1,342.9528 (187.00)   1,393.9007 (39.93)    1,368.1149 (155.19)    22.8636 (6.09)     1,360.0704 (173.82)    40.8133 (41.27)         2;0    0.7309 (0.01)          5           1
+test_that_find_cell_can_be_benchmarked[GRDECL_uncompressed]                             2,160.7953 (300.88)   2,234.9031 (64.02)    2,203.8622 (249.99)    33.5663 (8.94)     2,214.7010 (283.04)    60.5577 (61.23)         1;0    0.4537 (0.00)          5           1
+test_that_find_cell_can_be_benchmarked[GRDECL_sparse]                                   2,301.8256 (320.52)   2,481.7719 (71.09)    2,356.9124 (267.35)    72.3855 (19.29)    2,333.5514 (298.23)    73.2772 (74.10)         1;0    0.4243 (0.00)          5           1
+test_that_find_cell_can_be_benchmarked[GRDECL_partial_compression]                      2,320.0306 (323.05)   2,476.1845 (70.93)    2,358.0542 (267.48)    66.5288 (17.73)    2,328.7544 (297.61)    52.2287 (52.81)         1;1    0.4241 (0.00)          5           1
+test_that_find_cell_can_be_benchmarked[GRID]                                            2,576.9209 (358.82)   3,503.3964 (100.35)   2,906.4955 (329.69)   353.5444 (94.21)    2,778.8067 (355.13)   332.3008 (336.01)        1;0    0.3441 (0.00)          5           1
+test_that_find_cell_can_be_benchmarked[EGRID]                                           3,266.4763 (454.84)   3,328.6258 (95.35)    3,300.6403 (374.40)    24.3650 (6.49)     3,308.7363 (422.85)    35.5744 (35.97)         2;0    0.3030 (0.00)          5           1
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Legend:
+  Outliers: 1 Standard Deviation from Mean; 1.5 IQR (InterQuartile Range) from 1st Quartile and 3rd Quartile.
+  OPS: Operations Per Second, computed as 1 / Mean
+15 passed in 164.77s (0:02:44)

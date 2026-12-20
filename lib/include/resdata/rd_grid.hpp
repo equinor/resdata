@@ -4,6 +4,7 @@
 #include <memory>
 #include <filesystem>
 #include <variant>
+#include <utility>
 #include <array>
 #include <optional>
 #include <string>
@@ -31,13 +32,27 @@ using rd_grid_ptr = std::unique_ptr<rd::Grid>;
 enum class OutsideGrid { above, below };
 
 namespace rd {
+struct Point {
+    double x;
+    double y;
+    double z;
+};
+
+/** The eight corners of a cell in global coordinates (mapaxes applied),
+    numbered as in Eclipse: 0-3 is the upper (k-) face, 4-7 the lower. */
+using CellCorners = std::array<Point, 8>;
+
 /** A grid with cells given by their corner points, as in Eclipse style
     EGRID and GRID files. A main grid owns its LGRs (local grid refinements),
-    and the LGRs refer back to the main grid through global_grid. */
+    and the LGRs refer back to the main grid through global_grid.
+
+    The class is abstract: subclasses hold the geometry as it was read and
+    provide the corners of a cell on demand. Everything derived from the
+    corners (volume, center, containment, ...) is computed here. */
 class Grid {
 public:
     Grid() = default;
-    ~Grid();
+    virtual ~Grid();
     /** Copies would share the cell back references to the original grid. */
     Grid(const Grid &) = delete;
     Grid &operator=(const Grid &) = delete;
@@ -101,12 +116,6 @@ public:
     double unit_y[2];
     double origo[2];
     std::optional<std::array<float, 6>> mapaxes;
-    std::unique_ptr<rd::KW> coord_kw{
-        nullptr}; /* Retained for writing the grid to file.
-                                    In principal it should be possible to
-                                    recalculate this from the cell coordinates,
-                                    but in cases with skewed cells this has proved
-                                    numerically challenging. */
 
     UnitSystem unit_system;
     int eclipse_version;
@@ -334,7 +343,20 @@ public:
 
     std::optional<std::unique_ptr<rd::KW>> alloc_mapaxes_kw() const;
 
-    std::unique_ptr<rd::KW> alloc_coord_kw() const;
+    /** Subclasses that retain the COORD keyword as read return it unchanged;
+        in principal it could always be recalculated from the cell coordinates,
+        but in cases with skewed cells this has proved numerically challenging. */
+    virtual std::unique_ptr<rd::KW> alloc_coord_kw() const;
+
+    /** The corners of the cell, with mapaxes applied. Cells without geometry
+        (e.g. missing from a GRID file) have all corners at the origin. */
+    virtual void get_cell_corners(size_t global_index,
+                                  CellCorners &corners) const = 0;
+
+    /** The lowest z value of the upper face and highest of the lower face.
+        Subclasses can override when this is cheaper than computing all corners. */
+    virtual std::pair<double, double>
+    get_cell_z_range(size_t global_index, size_t i, size_t j, size_t k) const;
 
     /** Converts global_index -> (i,j,k)
 
