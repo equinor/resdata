@@ -37,7 +37,7 @@ PYBIND11_MODULE(_rd_region, m) {
         "_alloc",
         [](py::handle grid, bool preselect) {
             return to_capsule(
-                rd_region_alloc(from_cwrap<rd_grid_type>(grid), preselect));
+                rd_region_alloc(from_cwrap<rd::Grid>(grid), preselect));
         },
         py::return_value_policy::reference);
     m.def(

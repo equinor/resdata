@@ -22,7 +22,7 @@
 
 struct fault_block_layer_struct {
     UTIL_TYPE_ID_DECLARATION;
-    rd_grid_type *grid;
+    rd::Grid *grid;
     // Storage index into blocks for each block id, nullopt if id is unused
     std::vector<std::optional<size_t>> block_map;
     layer_ptr layer{nullptr, &layer_free};
@@ -184,7 +184,7 @@ bool fault_block_layer_load_kw(fault_block_layer_type *layer,
     }
 }
 
-fault_block_layer_type *fault_block_layer_alloc(rd_grid_type *grid, size_t k) {
+fault_block_layer_type *fault_block_layer_alloc(rd::Grid *grid, size_t k) {
     if (k >= grid->get_nz())
         return NULL;
     else {
@@ -272,7 +272,7 @@ bool fault_block_layer_export(const fault_block_layer_type *layer,
         return false;
 }
 
-rd_grid_type *fault_block_layer_get_grid(const fault_block_layer_type *layer) {
+rd::Grid *fault_block_layer_get_grid(const fault_block_layer_type *layer) {
     return layer->grid;
 }
 

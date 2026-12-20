@@ -10,7 +10,7 @@
 
 int main(int argc, char **argv) {
     {
-        rd_grid_type *grid = rd_grid_alloc(argv[1]);
+        rd::Grid *grid = rd_grid_alloc(argv[1]);
         WellInfo well_info(grid);
 
         well_info.load_rstfile(argv[2], true);

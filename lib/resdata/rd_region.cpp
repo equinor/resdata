@@ -54,7 +54,7 @@
    Example:
    --------
 
-   rd_grid_type   * rd_grid;
+   rd::Grid   * rd_grid;
    rd::KW     * soil;
    rd::KW     * regions;
    rd_region_type * rd_region;
@@ -94,7 +94,7 @@ struct rd_region_struct {
     bool preselect;
     /* Grid properties */
     size_t grid_nx, grid_ny, grid_nz, grid_vol, grid_active;
-    rd_grid_type *parent_grid;
+    rd::Grid *parent_grid;
 };
 
 static void rd_region_invalidate_index_list(rd_region_type *region) {
@@ -102,7 +102,7 @@ static void rd_region_invalidate_index_list(rd_region_type *region) {
     region->active_index_list_valid = false;
 }
 
-rd_region_type *rd_region_alloc(rd_grid_type *rd_grid, bool preselect) {
+rd_region_type *rd_region_alloc(rd::Grid *rd_grid, bool preselect) {
     auto region = std::make_unique<rd_region_type>();
     region->parent_grid = rd_grid;
     size_t nx, ny, nz, nactive;

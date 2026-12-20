@@ -19,7 +19,7 @@ typedef struct {
     bool skip;
 } point_type;
 
-std::vector<point_type> load_expected(const rd_grid_type *grid,
+std::vector<point_type> load_expected(const rd::Grid *grid,
                                       const char *filename) {
     FILE *stream = util_fopen(filename, "r");
     std::vector<point_type> expected;
@@ -50,7 +50,7 @@ std::vector<point_type> load_expected(const rd_grid_type *grid,
     return expected;
 }
 
-void test_well_point(rd_grid_type *grid, const point_type *expected) {
+void test_well_point(rd::Grid *grid, const point_type *expected) {
     auto g_opt = grid->get_global_index_from_xyz(expected->x, expected->y,
                                                  expected->z, 0);
     size_t g = g_opt.value_or(static_cast<size_t>(-1));

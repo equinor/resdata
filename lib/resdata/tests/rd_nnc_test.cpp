@@ -23,12 +23,12 @@ static bool contains(const std::vector<size_t> &vec, int value) {
 }
 
 void test_scan(const char *grid_filename) {
-    rd_grid_type *rd_grid = rd_grid_alloc(grid_filename);
+    rd::Grid *rd_grid = rd_grid_alloc(grid_filename);
     std::unique_ptr<rd::File> grid_file = rd::File::open(grid_filename);
 
     for (size_t block_nr = 0; block_nr < grid_file->num_named_kw(NNCHEAD_KW);
          block_nr++) {
-        rd_grid_type *lgr = rd_grid;
+        rd::Grid *lgr = rd_grid;
         size_t lgr_nr;
         auto nnc_view = grid_file->blockview(NNCHEAD_KW, block_nr);
         {
@@ -98,7 +98,7 @@ void test_scan(const char *grid_filename) {
                 size_t lgr_nr2 = static_cast<size_t>(
                     nncheada_kw->at<int>(NNCHEADA_ILOC2_INDEX));
 
-                rd_grid_type *lgr1 = rd_grid->get_lgr_from_lgr_nr(lgr_nr1);
+                rd::Grid *lgr1 = rd_grid->get_lgr_from_lgr_nr(lgr_nr1);
                 for (size_t i = 0; i < nnc1_kw->size(); i++) {
                     const int g1 = nnc1_kw->at<int>(i) - 1;
                     const int g2 = nnc2_kw->at<int>(i) - 1;

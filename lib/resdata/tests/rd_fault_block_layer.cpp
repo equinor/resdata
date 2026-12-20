@@ -12,7 +12,7 @@
 #include <resdata/fault_block_layer.hpp>
 #include <resdata/rd_type.hpp>
 
-void test_create(rd_grid_type *grid, rd::KW *fault_block_kw) {
+void test_create(rd::Grid *grid, rd::KW *fault_block_kw) {
     const size_t k = 0;
 
     for (size_t j = 0; j < grid->get_ny(); j++) {
@@ -38,13 +38,13 @@ void test_create(rd_grid_type *grid, rd::KW *fault_block_kw) {
     }
 }
 
-void test_create_invalid(rd_grid_type *grid) {
+void test_create_invalid(rd::Grid *grid) {
     rd::KW fault_blk_kw{"FAULTBLK", grid->get_global_size() - 1, RD_INT};
 
     test_assert_NULL(fault_block_layer_alloc(grid, 7));
 }
 
-void test_trace_edge(rd_grid_type *grid) {
+void test_trace_edge(rd::Grid *grid) {
     const size_t k = 1;
     fault_block_layer_type *layer = fault_block_layer_alloc(grid, k);
     auto block = fault_block_layer_add_block(layer, 99);
@@ -70,7 +70,7 @@ void test_trace_edge(rd_grid_type *grid) {
     fault_block_layer_free(layer);
 }
 
-void test_export(rd_grid_type *grid) {
+void test_export(rd::Grid *grid) {
     fault_block_layer_type *layer = fault_block_layer_alloc(grid, 0);
     rd::KW rd_kw1{"FAULTBLK", grid->get_global_size(), RD_INT};
     rd::KW rd_kw2{"FAULTBLK", grid->get_global_size() + 1, RD_INT};
@@ -101,7 +101,7 @@ void test_export(rd_grid_type *grid) {
     fault_block_layer_free(layer);
 }
 
-void test_neighbours(rd_grid_type *grid) {
+void test_neighbours(rd::Grid *grid) {
     const size_t k = 0;
     fault_block_layer_type *layer = fault_block_layer_alloc(grid, k);
     geo_polygon_collection_type *polylines = geo_polygon_collection_alloc();

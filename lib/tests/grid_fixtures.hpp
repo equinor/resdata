@@ -70,7 +70,7 @@ inline void write_egrid_gridhead(ERT::FortIO &fortio, size_t gnx, size_t gny,
     kw.fwrite(fortio);
 }
 
-inline void write_egrid_grid_body(rd_grid_type *grid, ERT::FortIO &fortio) {
+inline void write_egrid_grid_body(rd::Grid *grid, ERT::FortIO &fortio) {
     auto coord = grid->alloc_coord_kw();
     coord->fwrite(fortio);
     auto zcorn = grid->alloc_zcorn_kw();
@@ -187,8 +187,8 @@ inline ERT::FortIO make_fortio_writer(const fs::path &filename,
 inline rd_grid_ptr build_grdecl_grid(size_t nx, size_t ny, size_t nz,
                                      rd::KW *zcorn, rd::KW *coord,
                                      rd::KW *actnum = nullptr) {
-    return {rd_grid_alloc_GRDECL_kw(nx, ny, nz, zcorn, coord, actnum, nullptr),
-            &rd_grid_free};
+    return rd_grid_ptr(
+        rd_grid_alloc_GRDECL_kw(nx, ny, nz, zcorn, coord, actnum, nullptr));
 }
 
 inline void set_pillar(std::vector<float> &coord_data, size_t pillar, float tx,
@@ -260,9 +260,8 @@ inline rd_grid_ptr generate_coordkw_grid(
     rd::KW coord_kw{COORD_KW, std::move(coord_data)};
     rd::KW zcorn_kw{ZCORN_KW, std::move(zcorn_data)};
 
-    return {rd_grid_alloc_GRDECL_kw(num_x, num_y, num_z, &zcorn_kw, &coord_kw,
-                                    nullptr, nullptr),
-            &rd_grid_free};
+    return rd_grid_ptr(rd_grid_alloc_GRDECL_kw(num_x, num_y, num_z, &zcorn_kw,
+                                               &coord_kw, nullptr, nullptr));
 }
 
 /**

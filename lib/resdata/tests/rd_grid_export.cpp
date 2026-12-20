@@ -10,7 +10,7 @@
 #include <resdata/rd_kw.hpp>
 #include <resdata/rd_file.hpp>
 
-void export_actnum(const rd_grid_type *rd_grid, rd::File *rd_file) {
+void export_actnum(const rd::Grid *rd_grid, rd::File *rd_file) {
     rd::KW *actnum_kw = rd_file->get_kw("ACTNUM", 0);
     std::vector<int> actnum(actnum_kw->size());
 
@@ -19,7 +19,7 @@ void export_actnum(const rd_grid_type *rd_grid, rd::File *rd_file) {
         test_assert_int_equal(actnum[i], actnum_kw->at<int>(i));
 }
 
-void export_coord(const rd_grid_type *grid, rd::File *rd_file) {
+void export_coord(const rd::Grid *grid, rd::File *rd_file) {
     rd::KW *coord_kw = rd_file->get_kw("COORD", 0);
     test_assert_true(coord_kw->size() == grid->get_coord_size());
     {
@@ -30,7 +30,7 @@ void export_coord(const rd_grid_type *grid, rd::File *rd_file) {
     }
 }
 
-void export_zcorn(const rd_grid_type *grid, rd::File *rd_file) {
+void export_zcorn(const rd::Grid *grid, rd::File *rd_file) {
     rd::KW *zcorn_kw = rd_file->get_kw("ZCORN", 0);
     test_assert_true(zcorn_kw->size() == grid->get_zcorn_size());
     {
@@ -45,7 +45,7 @@ void export_zcorn(const rd_grid_type *grid, rd::File *rd_file) {
     }
 }
 
-void export_mapaxes(const rd_grid_type *grid, rd::File *rd_file) {
+void export_mapaxes(const rd::Grid *grid, rd::File *rd_file) {
     if (rd_file->has_kw("MAPAXES")) {
         rd::KW *mapaxes_kw = rd_file->get_kw("MAPAXES", 0);
         test_assert_true(grid->use_mapaxes());

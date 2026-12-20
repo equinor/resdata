@@ -33,7 +33,7 @@ class FaultBlock {
                         bool connected_only,
                         const geo_polygon_collection_type *polylines) const;
 
-    rd_grid_type *grid;
+    rd::Grid *grid;
     fault_block_layer_type *parent_layer; // nullptr if detached
     std::vector<std::tuple<size_t, size_t>> index_list;
     std::set<int> regions;
