@@ -32,51 +32,50 @@ TEST_CASE_METHOD(Tmpdir, "Load EGRID with a single LGR", "[unittest]") {
 
         THEN("The grid has the LGR") {
             REQUIRE(grid != nullptr);
-            REQUIRE(rd_grid_get_num_lgr(grid.get()) == 1);
-            REQUIRE(rd_grid_has_lgr(grid.get(), "LGR1"));
+            REQUIRE(grid->get_num_lgr() == 1);
+            REQUIRE(grid->has_lgr("LGR1"));
 
-            rd_grid_type *lgr = rd_grid_get_lgr(grid.get(), "LGR1");
+            rd_grid_type *lgr = grid->get_lgr("LGR1");
             REQUIRE(lgr != nullptr);
-            REQUIRE(rd_grid_get_nx(lgr) == 2);
-            REQUIRE(rd_grid_get_ny(lgr) == 2);
-            REQUIRE(rd_grid_get_nz(lgr) == 2);
-            REQUIRE(rd_grid_get_lgr_nr(lgr) == 1);
+            REQUIRE(lgr->get_nx() == 2);
+            REQUIRE(lgr->get_ny() == 2);
+            REQUIRE(lgr->get_nz() == 2);
+            REQUIRE(lgr->get_lgr_nr() == 1);
 
             AND_THEN("rd_grid_iget_lgr returns the same LGR grid as the "
                      "name-based lookup") {
-                REQUIRE(rd_grid_iget_lgr(grid.get(), 0) == lgr);
+                REQUIRE(grid->iget_lgr(0) == lgr);
             }
 
             AND_THEN("The LGR tree is reported as consistent") {
-                REQUIRE(rd_grid_test_lgr_consistency(grid.get()));
+                REQUIRE(grid->test_lgr_consistency());
             }
 
             AND_THEN("The main grid is single-porosity, so fracture queries "
                      "returns -1") {
-                REQUIRE(!rd_grid_get_active_fracture_index1(grid.get(), 0));
-                REQUIRE(!rd_grid_get_global_index1F(grid.get(), 0));
+                REQUIRE(!grid->get_active_fracture_index1(0));
+                REQUIRE(!grid->get_global_index1F(0));
             }
 
             AND_THEN("rd_grid_init_actnum_data writes one entry per main-grid "
                      "cell matching the per-cell active status") {
-                const size_t size = rd_grid_get_global_size(grid.get());
+                const size_t size = grid->get_global_size();
                 std::vector<int> actnum(size);
-                rd_grid_init_actnum_data(grid.get(), actnum.data());
+                grid->init_actnum_data(actnum.data());
                 for (size_t i = 0; i < size; i++)
-                    REQUIRE(actnum[i] ==
-                            (rd_grid_cell_active1(grid.get(), i) ? 1 : 0));
+                    REQUIRE(actnum[i] == (grid->cell_active1(i) ? 1 : 0));
             }
 
             AND_THEN("Read/write preserves the lgr") {
                 auto grid_filename = dirname / "LGR.GRID";
-                rd_grid_fwrite_GRID2(grid.get(), grid_filename.string().c_str(),
-                                     UnitSystem::METRIC);
+                grid->fwrite_GRID2(grid_filename.string().c_str(),
+                                   UnitSystem::METRIC);
                 REQUIRE(fs::exists(grid_filename));
 
                 auto reloaded = read_grid(grid_filename);
                 REQUIRE(reloaded != nullptr);
-                REQUIRE(rd_grid_get_num_lgr(reloaded.get()) == 1);
-                REQUIRE(rd_grid_has_lgr(reloaded.get(), "LGR1"));
+                REQUIRE(reloaded->get_num_lgr() == 1);
+                REQUIRE(reloaded->has_lgr("LGR1"));
             }
         }
     }
@@ -97,7 +96,7 @@ TEST_CASE_METHOD(Tmpdir,
 
         THEN("The grid has the lgr") {
             REQUIRE(grid != nullptr);
-            REQUIRE(rd_grid_has_lgr(grid.get(), "LGR1"));
+            REQUIRE(grid->has_lgr("LGR1"));
         }
     }
 }
@@ -141,9 +140,9 @@ TEST_CASE_METHOD(Tmpdir, "Load EGRID with nested LGRs", "[unittest]") {
 
         THEN("The grid can be loaded and has both LGRs") {
             REQUIRE(grid != nullptr);
-            REQUIRE(rd_grid_get_num_lgr(grid.get()) == 2);
-            REQUIRE(rd_grid_has_lgr(grid.get(), "OUTER"));
-            REQUIRE(rd_grid_has_lgr(grid.get(), "INNER"));
+            REQUIRE(grid->get_num_lgr() == 2);
+            REQUIRE(grid->has_lgr("OUTER"));
+            REQUIRE(grid->has_lgr("INNER"));
         }
     }
 }
@@ -156,8 +155,8 @@ TEST_CASE_METHOD(Tmpdir, "Load GRID file with two-element LGR_KW",
 
         THEN("The file loads and has the LGR") {
             REQUIRE(grid != nullptr);
-            REQUIRE(rd_grid_get_num_lgr(grid.get()) == 1);
-            REQUIRE(rd_grid_has_lgr(grid.get(), "LGR1"));
+            REQUIRE(grid->get_num_lgr() == 1);
+            REQUIRE(grid->has_lgr("LGR1"));
         }
     }
 
@@ -168,8 +167,8 @@ TEST_CASE_METHOD(Tmpdir, "Load GRID file with two-element LGR_KW",
 
         THEN("The file loads and the main grid has the LGR") {
             REQUIRE(grid != nullptr);
-            REQUIRE(rd_grid_get_num_lgr(grid.get()) == 1);
-            REQUIRE(rd_grid_has_lgr(grid.get(), "LGR1"));
+            REQUIRE(grid->get_num_lgr() == 1);
+            REQUIRE(grid->has_lgr("LGR1"));
         }
     }
 
@@ -179,9 +178,9 @@ TEST_CASE_METHOD(Tmpdir, "Load GRID file with two-element LGR_KW",
 
         THEN("The file loads and the nested LGR is hosted by the outer LGR") {
             REQUIRE(grid != nullptr);
-            REQUIRE(rd_grid_get_num_lgr(grid.get()) == 2);
-            REQUIRE(rd_grid_has_lgr(grid.get(), "OUTER"));
-            REQUIRE(rd_grid_has_lgr(grid.get(), "INNER"));
+            REQUIRE(grid->get_num_lgr() == 2);
+            REQUIRE(grid->has_lgr("OUTER"));
+            REQUIRE(grid->has_lgr("INNER"));
         }
     }
 }
@@ -193,57 +192,53 @@ TEST_CASE_METHOD(Tmpdir, "LGR name lookup functions", "[unittest]") {
             load_egrid_with_nested_lgr(filename, 3, 3, 3, 1, 1, 1, 2, 2, 2,
                                        "OUTER", 0, 0, 0, 2, 2, 2, "INNER");
         REQUIRE(grid != nullptr);
-        REQUIRE(rd_grid_get_num_lgr(grid.get()) == 2);
+        REQUIRE(grid->get_num_lgr() == 2);
 
         THEN("rd_grid_iget_lgr_name returns the LGR names by index and NULL "
              "for out-of-range indices") {
-            std::string first = rd_grid_iget_lgr_name(grid.get(), 0);
-            std::string second = rd_grid_iget_lgr_name(grid.get(), 1);
+            std::string first = grid->iget_lgr_name(0);
+            std::string second = grid->iget_lgr_name(1);
             REQUIRE((first == "OUTER" || first == "INNER"));
             REQUIRE((second == "OUTER" || second == "INNER"));
             REQUIRE(first != second);
-            REQUIRE(rd_grid_iget_lgr_name(grid.get(), 2) == nullptr);
+            REQUIRE(grid->iget_lgr_name(2) == nullptr);
         }
 
         THEN("rd_grid_get_lgr_name returns the main grid name for lgr_nr=0 "
              "and the LGR name for a valid lgr_nr") {
-            std::string main_name = rd_grid_get_lgr_name(grid.get(), 0);
+            std::string main_name = grid->get_lgr_name(0);
             REQUIRE(main_name == filename.string());
 
-            size_t outer_nr =
-                rd_grid_get_lgr_nr(rd_grid_get_lgr(grid.get(), "OUTER"));
-            size_t inner_nr =
-                rd_grid_get_lgr_nr(rd_grid_get_lgr(grid.get(), "INNER"));
+            size_t outer_nr = grid->get_lgr("OUTER")->get_lgr_nr();
+            size_t inner_nr = grid->get_lgr("INNER")->get_lgr_nr();
             REQUIRE(outer_nr != 0);
             REQUIRE(inner_nr != 0);
             REQUIRE(outer_nr != inner_nr);
 
-            std::string outer_name = rd_grid_get_lgr_name(grid.get(), outer_nr);
-            std::string inner_name = rd_grid_get_lgr_name(grid.get(), inner_nr);
+            std::string outer_name = grid->get_lgr_name(outer_nr);
+            std::string inner_name = grid->get_lgr_name(inner_nr);
             REQUIRE(outer_name == "OUTER");
             REQUIRE(inner_name == "INNER");
         }
 
         THEN("rd_grid_has_lgr_nr returns true for each LGR's lgr_nr and "
              "false for an lgr_nr past the end of the map") {
-            size_t outer_nr =
-                rd_grid_get_lgr_nr(rd_grid_get_lgr(grid.get(), "OUTER"));
-            size_t inner_nr =
-                rd_grid_get_lgr_nr(rd_grid_get_lgr(grid.get(), "INNER"));
-            REQUIRE(rd_grid_has_lgr_nr(grid.get(), outer_nr));
-            REQUIRE(rd_grid_has_lgr_nr(grid.get(), inner_nr));
+            size_t outer_nr = grid->get_lgr("OUTER")->get_lgr_nr();
+            size_t inner_nr = grid->get_lgr("INNER")->get_lgr_nr();
+            REQUIRE(grid->has_lgr_nr(outer_nr));
+            REQUIRE(grid->has_lgr_nr(inner_nr));
             size_t past_end = std::max(outer_nr, inner_nr) + 1;
-            REQUIRE(!rd_grid_has_lgr_nr(grid.get(), past_end));
+            REQUIRE(!grid->has_lgr_nr(past_end));
         }
 
         THEN("rd_grid_iget_lgr returns the same LGR pointer as the hash "
              "lookup rd_grid_get_lgr, at every valid index") {
-            const size_t num_lgr = rd_grid_get_num_lgr(grid.get());
+            const size_t num_lgr = grid->get_num_lgr();
             for (size_t i = 0; i < num_lgr; ++i) {
-                const char *lgr_name = rd_grid_iget_lgr_name(grid.get(), i);
+                const char *lgr_name = grid->iget_lgr_name(i);
                 REQUIRE(lgr_name != nullptr);
-                rd_grid_type *by_index = rd_grid_iget_lgr(grid.get(), i);
-                rd_grid_type *by_name = rd_grid_get_lgr(grid.get(), lgr_name);
+                rd_grid_type *by_index = grid->iget_lgr(i);
+                rd_grid_type *by_name = grid->get_lgr(lgr_name);
                 REQUIRE(by_index != nullptr);
                 REQUIRE(by_index == by_name);
             }
@@ -251,14 +246,12 @@ TEST_CASE_METHOD(Tmpdir, "LGR name lookup functions", "[unittest]") {
 
         THEN("rd_grid_get_lgr_from_lgr_nr resolves each LGR's lgr_nr back to "
              "the same pointer as rd_grid_get_lgr") {
-            size_t outer_nr =
-                rd_grid_get_lgr_nr(rd_grid_get_lgr(grid.get(), "OUTER"));
-            size_t inner_nr =
-                rd_grid_get_lgr_nr(rd_grid_get_lgr(grid.get(), "INNER"));
-            REQUIRE(rd_grid_get_lgr_from_lgr_nr(grid.get(), outer_nr) ==
-                    rd_grid_get_lgr(grid.get(), "OUTER"));
-            REQUIRE(rd_grid_get_lgr_from_lgr_nr(grid.get(), inner_nr) ==
-                    rd_grid_get_lgr(grid.get(), "INNER"));
+            size_t outer_nr = grid->get_lgr("OUTER")->get_lgr_nr();
+            size_t inner_nr = grid->get_lgr("INNER")->get_lgr_nr();
+            REQUIRE(grid->get_lgr_from_lgr_nr(outer_nr) ==
+                    grid->get_lgr("OUTER"));
+            REQUIRE(grid->get_lgr_from_lgr_nr(inner_nr) ==
+                    grid->get_lgr("INNER"));
         }
     }
 }
@@ -280,15 +273,15 @@ TEST_CASE_METHOD(Tmpdir, "Load EGRID with MAPAXES", "[unittest]") {
         REQUIRE(grid != nullptr);
 
         THEN("The grid reports that mapaxes are in use") {
-            REQUIRE(rd_grid_use_mapaxes(grid.get()));
+            REQUIRE(grid->use_mapaxes());
         }
 
         THEN("The regenerated COORD keyword contains inv-transformed "
              "(local-frame) pillar coordinates") {
-            auto coord_kw = rd_grid_alloc_coord_kw(grid.get());
+            auto coord_kw = grid->alloc_coord_kw();
             REQUIRE(coord_kw != nullptr);
-            const size_t nx = rd_grid_get_nx(grid.get());
-            const size_t ny = rd_grid_get_ny(grid.get());
+            const size_t nx = grid->get_nx();
+            const size_t ny = grid->get_ny();
             REQUIRE(coord_kw->size() == RD_GRID_COORD_SIZE(nx, ny));
             const auto &data = coord_kw->get_vector<float>();
             // Fixture main grid: 3x3x3 unit cells, so pillar (i,j) has
@@ -310,8 +303,8 @@ TEST_CASE_METHOD(Tmpdir, "Load EGRID with MAPAXES", "[unittest]") {
 
         THEN("Writing the grid transforms the coords back") {
             auto grid_filename = dirname / "MAPAXES.GRID";
-            rd_grid_fwrite_GRID2(grid.get(), grid_filename.string().c_str(),
-                                 UnitSystem::METRIC);
+            grid->fwrite_GRID2(grid_filename.string().c_str(),
+                               UnitSystem::METRIC);
             REQUIRE(fs::exists(grid_filename));
 
             ERT::FortIO fortio(grid_filename.string(), std::ios_base::in);
@@ -347,7 +340,7 @@ TEST_CASE_METHOD(Tmpdir, "Load EGRID with MAPAXES", "[unittest]") {
         }
 
         THEN("rd_grid_alloc_mapaxes_kw returns kw with mapaxes") {
-            auto kw = rd_grid_alloc_mapaxes_kw(grid.get());
+            auto kw = grid->alloc_mapaxes_kw();
             REQUIRE(kw);
             REQUIRE((*kw)->size() == 6);
             const auto &data = (*kw)->get_vector<float>();
@@ -368,7 +361,7 @@ TEST_CASE_METHOD(Tmpdir, "Load EGRID with MAPAXES", "[unittest]") {
 
         THEN("The grid loads and reports that mapaxes are not in use") {
             REQUIRE(grid != nullptr);
-            REQUIRE_FALSE(rd_grid_use_mapaxes(grid.get()));
+            REQUIRE_FALSE(grid->use_mapaxes());
         }
     }
 }
@@ -385,7 +378,7 @@ TEST_CASE_METHOD(Tmpdir, "Load GRID file with MAPAXES", "[unittest]") {
 
         THEN("The grid loads and reports that mapaxes are in use") {
             REQUIRE(grid != nullptr);
-            REQUIRE(rd_grid_use_mapaxes(grid.get()));
+            REQUIRE(grid->use_mapaxes());
         }
     }
 }
@@ -401,8 +394,8 @@ TEST_CASE_METHOD(Tmpdir, "Load GRID file with an even-nz main grid and an LGR",
 
         THEN("The file loads successfully and is not dual-porosity") {
             REQUIRE(grid != nullptr);
-            REQUIRE_FALSE(rd_grid_dual_grid(grid.get()));
-            REQUIRE(rd_grid_has_lgr(grid.get(), "LGR1"));
+            REQUIRE_FALSE(grid->dual_grid());
+            REQUIRE(grid->has_lgr("LGR1"));
         }
     }
 }
@@ -427,16 +420,14 @@ TEST_CASE_METHOD(Tmpdir, "Dual-porosity EGRID with NNC is loaded",
         THEN("The first NNC is matrix and the second is fracture") {
 
             // cell 0 has an NNC
-            const nnc_info_type *info0 =
-                rd_grid_get_cell_nnc_info1(grid.get(), 0);
+            const nnc_info_type *info0 = grid->get_cell_nnc_info1(0);
             REQUIRE(info0 != nullptr);
             const nnc_vector_type *self0 = nnc_info_get_self_vector(info0);
             REQUIRE(self0 != nullptr);
             REQUIRE(nnc_vector_iget_grid_index(self0, 0) == 1);
 
             // Cell 1 has no NNC
-            const nnc_info_type *info1 =
-                rd_grid_get_cell_nnc_info1(grid.get(), 1);
+            const nnc_info_type *info1 = grid->get_cell_nnc_info1(1);
             REQUIRE(info1 == nullptr);
         }
     }
@@ -458,7 +449,7 @@ TEST_CASE_METHOD(Tmpdir, "Fracture-index queries on a dual-porosity grid",
     auto filename = dirname / "DUALP_FRAC.EGRID";
     auto grid = load_egrid_dual_porosity(filename, nx, ny, nz, actnum.data());
 
-    const size_t nactive_fracture = rd_grid_get_nactive_fracture(grid.get());
+    const size_t nactive_fracture = grid->get_nactive_fracture();
 
     THEN("The count of fracture-active cells matches the ACTNUM encoding") {
         REQUIRE(nactive_fracture == size - 1);
@@ -467,13 +458,13 @@ TEST_CASE_METHOD(Tmpdir, "Fracture-index queries on a dual-porosity grid",
     THEN("Each fracture-active cell maps to a fracture index") {
         std::vector<bool> seen(nactive_fracture, false);
         for (size_t g = 0; g < size; ++g) {
-            auto f = rd_grid_get_active_fracture_index1(grid.get(), g);
+            auto f = grid->get_active_fracture_index1(g);
             if (actnum[g] & CELL_ACTIVE_FRACTURE) {
                 REQUIRE(f.has_value());
                 REQUIRE(*f < nactive_fracture);
                 REQUIRE_FALSE(seen[*f]);
                 seen[*f] = true;
-                REQUIRE(rd_grid_get_global_index1F(grid.get(), *f) == g);
+                REQUIRE(grid->get_global_index1F(*f) == g);
             } else {
                 REQUIRE(!f);
             }
@@ -483,7 +474,7 @@ TEST_CASE_METHOD(Tmpdir, "Fracture-index queries on a dual-porosity grid",
     }
 
     THEN("A fracture index past the last active returns -1") {
-        REQUIRE(!rd_grid_get_global_index1F(grid.get(), nactive_fracture));
+        REQUIRE(!grid->get_global_index1F(nactive_fracture));
     }
 }
 
@@ -501,16 +492,16 @@ TEST_CASE_METHOD(Tmpdir, "Load EGRID with amalgamated NNCs between two LGRs",
 
         THEN("The file loads and both LGRs are present") {
             REQUIRE(grid != nullptr);
-            REQUIRE(rd_grid_has_lgr(grid.get(), "LGR1"));
-            REQUIRE(rd_grid_has_lgr(grid.get(), "LGR2"));
+            REQUIRE(grid->has_lgr("LGR1"));
+            REQUIRE(grid->has_lgr("LGR2"));
         }
     }
 }
 
 bool is_hosted_by(const rd_grid_type *parent, const rd_grid_type *child) {
-    const size_t n = rd_grid_get_global_size(parent);
+    const size_t n = parent->get_global_size();
     for (size_t i = 0; i < n; ++i)
-        if (rd_grid_get_cell_lgr1(parent, i) == child)
+        if (parent->get_cell_lgr1(i) == child)
             return true;
     return false;
 }
@@ -523,30 +514,29 @@ TEST_CASE_METHOD(Tmpdir, "Fetching lgr by name and index") {
         REQUIRE(grid != nullptr);
 
         THEN("LGR can be fetched by name and index") {
-            REQUIRE(rd_grid_get_num_lgr(grid.get()) == 1);
-            REQUIRE(rd_grid_has_lgr(grid.get(), "MYLGR"));
-            REQUIRE(std::string(rd_grid_iget_lgr_name(grid.get(), 0)) ==
-                    "MYLGR");
+            REQUIRE(grid->get_num_lgr() == 1);
+            REQUIRE(grid->has_lgr("MYLGR"));
+            REQUIRE(std::string(grid->iget_lgr_name(0)) == "MYLGR");
         }
 
         WHEN("Calling rd_grid_iget_lgr") {
-            rd_grid_type *expected = rd_grid_iget_lgr(grid.get(), 0);
+            rd_grid_type *expected = grid->iget_lgr(0);
             REQUIRE(expected != nullptr);
 
             THEN("It returns the same as get_lgr with its name") {
-                REQUIRE(rd_grid_get_lgr(grid.get(), "MYLGR") == expected);
+                REQUIRE(grid->get_lgr("MYLGR") == expected);
             }
 
             THEN("It returns the same as get_lgr with its name with "
                  "surrounding whitespace") {
-                REQUIRE(rd_grid_get_lgr(grid.get(), "  MYLGR") == expected);
-                REQUIRE(rd_grid_get_lgr(grid.get(), "MYLGR   ") == expected);
-                REQUIRE(rd_grid_get_lgr(grid.get(), "  MYLGR  ") == expected);
-                REQUIRE_THROWS(rd_grid_get_lgr(grid.get(), "\tMYLGR"));
+                REQUIRE(grid->get_lgr("  MYLGR") == expected);
+                REQUIRE(grid->get_lgr("MYLGR   ") == expected);
+                REQUIRE(grid->get_lgr("  MYLGR  ") == expected);
+                REQUIRE_THROWS(grid->get_lgr("\tMYLGR"));
             }
         }
         SECTION("throws for an unknown name") {
-            REQUIRE_THROWS(rd_grid_get_lgr(grid.get(), "NOPE"));
+            REQUIRE_THROWS(grid->get_lgr("NOPE"));
         }
     }
 
@@ -557,9 +547,9 @@ TEST_CASE_METHOD(Tmpdir, "Fetching lgr by name and index") {
         REQUIRE(grid != nullptr);
 
         THEN("The name has no trailing whitespace") {
-            std::string name = rd_grid_iget_lgr_name(grid.get(), 0);
+            std::string name = grid->iget_lgr_name(0);
             REQUIRE(name == "AB");
-            REQUIRE(rd_grid_has_lgr(grid.get(), "AB"));
+            REQUIRE(grid->has_lgr("AB"));
         }
     }
 
@@ -569,7 +559,7 @@ TEST_CASE_METHOD(Tmpdir, "Fetching lgr by name and index") {
                                                0, "LGR1");
         REQUIRE(grid != nullptr);
 
-        const rd_grid_type *lgr = rd_grid_get_lgr(grid.get(), "LGR1");
+        const rd_grid_type *lgr = grid->get_lgr("LGR1");
         REQUIRE(lgr != nullptr);
 
         THEN("The LGR is hosted by the main grid") {
@@ -582,9 +572,9 @@ TEST_CASE_METHOD(Tmpdir, "Fetching lgr by name and index") {
         write_egrid_with_single_lgr_no_parent_kw(filename, "LGR1");
         auto grid = read_grid(filename);
         REQUIRE(grid != nullptr);
-        REQUIRE(rd_grid_has_lgr(grid.get(), "LGR1"));
+        REQUIRE(grid->has_lgr("LGR1"));
 
-        const rd_grid_type *lgr = rd_grid_get_lgr(grid.get(), "LGR1");
+        const rd_grid_type *lgr = grid->get_lgr("LGR1");
 
         THEN("The LGR is hosted by the main grid") {
             REQUIRE(is_hosted_by(grid.get(), lgr));
@@ -597,11 +587,11 @@ TEST_CASE_METHOD(Tmpdir, "Fetching lgr by name and index") {
             load_egrid_with_nested_lgr(filename, 3, 3, 3, 1, 1, 1, 2, 2, 2,
                                        "OUTER", 0, 0, 0, 2, 2, 2, "INNER");
         REQUIRE(grid != nullptr);
-        REQUIRE(rd_grid_has_lgr(grid.get(), "OUTER"));
-        REQUIRE(rd_grid_has_lgr(grid.get(), "INNER"));
+        REQUIRE(grid->has_lgr("OUTER"));
+        REQUIRE(grid->has_lgr("INNER"));
 
-        const rd_grid_type *outer = rd_grid_get_lgr(grid.get(), "OUTER");
-        const rd_grid_type *inner = rd_grid_get_lgr(grid.get(), "INNER");
+        const rd_grid_type *outer = grid->get_lgr("OUTER");
+        const rd_grid_type *inner = grid->get_lgr("INNER");
 
         THEN("OUTER (LGR_PARENT_KW empty) is hosted by the main grid") {
             REQUIRE(is_hosted_by(grid.get(), outer));
@@ -620,14 +610,14 @@ TEST_CASE_METHOD(Tmpdir, "Fetching lgr by name and index") {
         REQUIRE(grid != nullptr);
 
         THEN("The LGR is registered with the name from LGR_KW") {
-            REQUIRE(rd_grid_get_num_lgr(grid.get()) == 1);
-            std::string name = rd_grid_iget_lgr_name(grid.get(), 0);
+            REQUIRE(grid->get_num_lgr() == 1);
+            std::string name = grid->iget_lgr_name(0);
             REQUIRE_FALSE(name.empty());
             REQUIRE(name.back() != ' ');
-            REQUIRE(rd_grid_has_lgr(grid.get(), name.c_str()));
+            REQUIRE(grid->has_lgr(name.c_str()));
         }
 
-        const rd_grid_type *lgr = rd_grid_iget_lgr(grid.get(), 0);
+        const rd_grid_type *lgr = grid->iget_lgr(0);
         REQUIRE(lgr != nullptr);
 
         THEN("The LGR is hosted by the main grid") {
@@ -641,9 +631,8 @@ TEST_CASE_METHOD(Tmpdir, "Fetching lgr by name and index") {
         REQUIRE(grid != nullptr);
 
         THEN("LGR_KW[0] is used as the LGR name") {
-            REQUIRE(rd_grid_has_lgr(grid.get(), "MYLGR"));
-            REQUIRE(std::string(rd_grid_iget_lgr_name(grid.get(), 0)) ==
-                    "MYLGR");
+            REQUIRE(grid->has_lgr("MYLGR"));
+            REQUIRE(std::string(grid->iget_lgr_name(0)) == "MYLGR");
         }
     }
 
@@ -652,7 +641,7 @@ TEST_CASE_METHOD(Tmpdir, "Fetching lgr by name and index") {
         auto grid = load_grid_file_with_lgr_parent(filename, "LGR1", "");
         REQUIRE(grid != nullptr);
 
-        const rd_grid_type *lgr = rd_grid_get_lgr(grid.get(), "LGR1");
+        const rd_grid_type *lgr = grid->get_lgr("LGR1");
         REQUIRE(lgr != nullptr);
 
         THEN("The LGR is hosted by the main grid (empty parent ignored)") {
@@ -666,7 +655,7 @@ TEST_CASE_METHOD(Tmpdir, "Fetching lgr by name and index") {
             load_grid_file_with_lgr_parent(filename, "LGR1", GLOBAL_STRING);
         REQUIRE(grid != nullptr);
 
-        const rd_grid_type *lgr = rd_grid_get_lgr(grid.get(), "LGR1");
+        const rd_grid_type *lgr = grid->get_lgr("LGR1");
         REQUIRE(lgr != nullptr);
 
         THEN("'GLOBAL' is treated like an empty parent: hosted by main grid") {
@@ -678,11 +667,11 @@ TEST_CASE_METHOD(Tmpdir, "Fetching lgr by name and index") {
         auto filename = dirname / "GRID_PARENT_NESTED.GRID";
         auto grid = load_grid_file_with_nested_lgr(filename, "OUTER", "INNER");
         REQUIRE(grid != nullptr);
-        REQUIRE(rd_grid_has_lgr(grid.get(), "OUTER"));
-        REQUIRE(rd_grid_has_lgr(grid.get(), "INNER"));
+        REQUIRE(grid->has_lgr("OUTER"));
+        REQUIRE(grid->has_lgr("INNER"));
 
-        const rd_grid_type *outer = rd_grid_get_lgr(grid.get(), "OUTER");
-        const rd_grid_type *inner = rd_grid_get_lgr(grid.get(), "INNER");
+        const rd_grid_type *outer = grid->get_lgr("OUTER");
+        const rd_grid_type *inner = grid->get_lgr("INNER");
 
         THEN("OUTER (LGR_KW size 1) is hosted by the main grid") {
             REQUIRE(is_hosted_by(grid.get(), outer));
@@ -702,34 +691,34 @@ TEST_CASE_METHOD(Tmpdir, "rd_grid_has_lgr name lookup", "[unittest]") {
     REQUIRE(grid != nullptr);
 
     SECTION("returns true for an existing LGR") {
-        REQUIRE(rd_grid_has_lgr(grid.get(), "LGR1"));
+        REQUIRE(grid->has_lgr("LGR1"));
     }
 
     SECTION("returns false for an unknown LGR name") {
-        REQUIRE_FALSE(rd_grid_has_lgr(grid.get(), "NOPE"));
+        REQUIRE_FALSE(grid->has_lgr("NOPE"));
     }
 
     SECTION("strips leading and trailing spaces from the query") {
-        REQUIRE(rd_grid_has_lgr(grid.get(), "  LGR1"));
-        REQUIRE(rd_grid_has_lgr(grid.get(), "LGR1  "));
-        REQUIRE(rd_grid_has_lgr(grid.get(), "  LGR1   "));
+        REQUIRE(grid->has_lgr("  LGR1"));
+        REQUIRE(grid->has_lgr("LGR1  "));
+        REQUIRE(grid->has_lgr("  LGR1   "));
     }
 
     SECTION("does not strip non-space whitespace (tabs/newlines)") {
-        REQUIRE_FALSE(rd_grid_has_lgr(grid.get(), "LGR1\t"));
-        REQUIRE_FALSE(rd_grid_has_lgr(grid.get(), "\nLGR1"));
+        REQUIRE_FALSE(grid->has_lgr("LGR1\t"));
+        REQUIRE_FALSE(grid->has_lgr("\nLGR1"));
     }
 
     SECTION("does not strip interior whitespace") {
-        REQUIRE_FALSE(rd_grid_has_lgr(grid.get(), "LG R1"));
+        REQUIRE_FALSE(grid->has_lgr("LG R1"));
     }
 
     SECTION("returns false for a NULL name") {
-        REQUIRE_FALSE(rd_grid_has_lgr(grid.get(), nullptr));
+        REQUIRE_FALSE(grid->has_lgr(nullptr));
     }
 
     SECTION("returns false for an empty / whitespace-only name") {
-        REQUIRE_FALSE(rd_grid_has_lgr(grid.get(), ""));
-        REQUIRE_FALSE(rd_grid_has_lgr(grid.get(), "   "));
+        REQUIRE_FALSE(grid->has_lgr(""));
+        REQUIRE_FALSE(grid->has_lgr("   "));
     }
 }

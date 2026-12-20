@@ -39,7 +39,7 @@ std::vector<point_type> load_expected(const rd_grid_type *grid,
             p.j = static_cast<size_t>(j - 1);
             p.k = static_cast<size_t>(k - 1);
             p.skip = skip;
-            p.g = rd_grid_get_global_index3(grid, p.i, p.j, p.k);
+            p.g = grid->get_global_index3(p.i, p.j, p.k);
             expected.push_back(p);
         } else
             break;
@@ -51,16 +51,16 @@ std::vector<point_type> load_expected(const rd_grid_type *grid,
 }
 
 void test_well_point(rd_grid_type *grid, const point_type *expected) {
-    auto g_opt = rd_grid_get_global_index_from_xyz(grid, expected->x,
-                                                   expected->y, expected->z, 0);
+    auto g_opt = grid->get_global_index_from_xyz(expected->x, expected->y,
+                                                 expected->z, 0);
     size_t g = g_opt.value_or(static_cast<size_t>(-1));
     const size_t expected_g =
-        rd_grid_get_global_index3(grid, expected->i, expected->j, expected->k);
+        grid->get_global_index3(expected->i, expected->j, expected->k);
     if (g != expected_g) {
         size_t i, j, k;
-        rd_grid_get_ijk1(grid, g, &i, &j, &k);
-        bool g_contains_xyz = rd_grid_cell_contains_xyz1(
-            grid, expected->g, expected->x, expected->y, expected->z);
+        grid->get_ijk1(g, &i, &j, &k);
+        bool g_contains_xyz = grid->cell_contains_xyz1(
+            expected->g, expected->x, expected->y, expected->z);
         fprintf(stderr,
                 "(%g,%g,%g) differs:  Grid: %zu:(%zu,%zu,%zu)   Expected: "
                 "%zu:(%zu,%zu,%zu)  contains:%d\n",

@@ -17,12 +17,11 @@ box::box(const rd_grid_type *grid, size_t i1, size_t i2, size_t j1, size_t j2,
     for (size_t k = this->k1; k <= this->k2; k++)
         for (size_t j = this->j1; j <= this->j2; j++)
             for (size_t i = this->i1; i <= this->i2; i++) {
-                auto active_index =
-                    rd_grid_get_active_index3(this->grid, i, j, k);
+                auto active_index = this->grid->get_active_index3(i, j, k);
                 if (active_index)
                     this->active_index_list.push_back(*active_index);
                 this->global_index_list.push_back(
-                    rd_grid_get_global_index3(this->grid, i, j, k));
+                    this->grid->get_global_index3(i, j, k));
             }
 }
 

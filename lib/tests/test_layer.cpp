@@ -634,8 +634,7 @@ TEST_CASE("Layer getters and setters", "[layer]") {
                 THEN("Layer active status matches grid") {
                     for (size_t i = 0; i < nx; i++) {
                         for (size_t j = 0; j < ny; j++) {
-                            bool grid_active =
-                                rd_grid_cell_active3(grid.get(), i, j, 0);
+                            bool grid_active = grid->cell_active3(i, j, 0);
                             bool layer_active =
                                 layer_iget_active(layer.get(), i, j);
                             REQUIRE(layer_active == grid_active);

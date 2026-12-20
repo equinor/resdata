@@ -30,25 +30,21 @@ TEST_CASE_METHOD(Tmpdir, "Test grid file I/O", "[unittest]") {
 
         SECTION("write as GRID") {
             auto filename = (dirname / "TEST.GRID");
-            rd_grid_fwrite_GRID2(grid.get(), filename.string().c_str(),
-                                 UnitSystem::METRIC);
+            grid->fwrite_GRID2(filename.string().c_str(), UnitSystem::METRIC);
 
             auto loaded = read_grid(filename);
             REQUIRE(loaded != nullptr);
-            REQUIRE(
-                rd_grid_compare(grid.get(), loaded.get(), false, false, false));
+            REQUIRE(grid->compare(loaded.get(), false, false, false));
         }
 
         SECTION("load_case") {
             auto filename = (dirname / "TEST3.EGRID");
-            rd_grid_fwrite_EGRID2(grid.get(), filename.string().c_str(),
-                                  UnitSystem::METRIC);
+            grid->fwrite_EGRID2(filename.string().c_str(), UnitSystem::METRIC);
 
             auto loaded = rd_grid_ptr(
                 rd_grid_load_case(filename.string().c_str()), &rd_grid_free);
             REQUIRE(loaded != nullptr);
-            REQUIRE(
-                rd_grid_compare(grid.get(), loaded.get(), false, false, false));
+            REQUIRE(grid->compare(loaded.get(), false, false, false));
         }
     }
 }
@@ -62,8 +58,7 @@ TEST_CASE_METHOD(Tmpdir, "Writing every grid to disk", "[unittest]") {
         SECTION(
             ("fwrite_EGRID then rd_grid_alloc (" + entry.label + ")").c_str()) {
             auto filename = dirname / ("WRITE_" + entry.label + ".EGRID");
-            rd_grid_fwrite_EGRID(entry.grid.get(), filename.string().c_str(),
-                                 true);
+            entry.grid->fwrite_EGRID(filename.string().c_str(), true);
             REQUIRE(fs::exists(filename));
             auto reloaded = read_grid(filename);
             REQUIRE(reloaded != nullptr);
@@ -72,8 +67,8 @@ TEST_CASE_METHOD(Tmpdir, "Writing every grid to disk", "[unittest]") {
         SECTION(("fwrite_EGRID2 then rd_grid_alloc (" + entry.label + ")")
                     .c_str()) {
             auto filename = dirname / ("WRITE2_" + entry.label + ".EGRID");
-            rd_grid_fwrite_EGRID2(entry.grid.get(), filename.string().c_str(),
-                                  UnitSystem::METRIC);
+            entry.grid->fwrite_EGRID2(filename.string().c_str(),
+                                      UnitSystem::METRIC);
             REQUIRE(fs::exists(filename));
             auto reloaded = read_grid(filename);
             REQUIRE(reloaded != nullptr);

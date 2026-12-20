@@ -106,7 +106,7 @@ rd_region_type *rd_region_alloc(rd_grid_type *rd_grid, bool preselect) {
     auto region = std::make_unique<rd_region_type>();
     region->parent_grid = rd_grid;
     size_t nx, ny, nz, nactive;
-    rd_grid_get_dims(rd_grid, &nx, &ny, &nz, &nactive);
+    rd_grid->get_dims(&nx, &ny, &nz, &nactive);
     region->grid_nx = nx;
     region->grid_ny = ny;
     region->grid_nz = nz;
@@ -148,8 +148,8 @@ static void rd_region_assert_active_index_list(rd_region_type *region) {
         for (size_t global_index = 0; global_index < region->grid_vol;
              global_index++) {
             if (region->active_mask[global_index]) {
-                auto active_index = rd_grid_get_active_index1(
-                    region->parent_grid, global_index);
+                auto active_index =
+                    region->parent_grid->get_active_index1(global_index);
                 if (active_index) {
                     region->active_index_list.push_back(*active_index);
                     region->global_active_list.push_back(global_index);
@@ -213,8 +213,8 @@ static void rd_region_select_equal__(rd_region_type *region,
         for (size_t active_index = 0; active_index < region->grid_active;
              active_index++) {
             if (kw_data[active_index] == value) {
-                size_t global_index = rd_grid_get_global_index1A(
-                    region->parent_grid, active_index);
+                size_t global_index =
+                    region->parent_grid->get_global_index1A(active_index);
                 region->active_mask[global_index] = select;
             }
         }
@@ -250,8 +250,8 @@ static void rd_region_select_bool_equal__(rd_region_type *region,
         for (size_t active_index = 0; active_index < region->grid_active;
              active_index++) {
             if (rd_kw->at<bool>(active_index) == value) {
-                size_t global_index = rd_grid_get_global_index1A(
-                    region->parent_grid, active_index);
+                size_t global_index =
+                    region->parent_grid->get_global_index1A(active_index);
                 region->active_mask[global_index] = select;
             }
         }
@@ -289,8 +289,8 @@ static void rd_region_select_in_interval__(rd_region_type *region,
                  active_index++) {
                 if (kw_data[active_index] >= min_value &&
                     kw_data[active_index] < max_value) {
-                    size_t global_index = rd_grid_get_global_index1A(
-                        region->parent_grid, active_index);
+                    size_t global_index =
+                        region->parent_grid->get_global_index1A(active_index);
                     region->active_mask[global_index] = select;
                 }
             }
@@ -347,14 +347,16 @@ static void rd_region_select_with_limit__(rd_region_type *region,
                  active_index++) {
                 if (select_less) {
                     if (kw_data[active_index] < float_limit) {
-                        size_t global_index = rd_grid_get_global_index1A(
-                            region->parent_grid, active_index);
+                        size_t global_index =
+                            region->parent_grid->get_global_index1A(
+                                active_index);
                         region->active_mask[global_index] = select;
                     }
                 } else {
                     if (kw_data[active_index] >= float_limit) {
-                        size_t global_index = rd_grid_get_global_index1A(
-                            region->parent_grid, active_index);
+                        size_t global_index =
+                            region->parent_grid->get_global_index1A(
+                                active_index);
                         region->active_mask[global_index] = select;
                     }
                 }
@@ -379,14 +381,16 @@ static void rd_region_select_with_limit__(rd_region_type *region,
                  active_index++) {
                 if (select_less) {
                     if (kw_data[active_index] < int_limit) {
-                        size_t global_index = rd_grid_get_global_index1A(
-                            region->parent_grid, active_index);
+                        size_t global_index =
+                            region->parent_grid->get_global_index1A(
+                                active_index);
                         region->active_mask[global_index] = select;
                     }
                 } else {
                     if (kw_data[active_index] > int_limit) {
-                        size_t global_index = rd_grid_get_global_index1A(
-                            region->parent_grid, active_index);
+                        size_t global_index =
+                            region->parent_grid->get_global_index1A(
+                                active_index);
                         region->active_mask[global_index] = select;
                     }
                 }
@@ -411,14 +415,16 @@ static void rd_region_select_with_limit__(rd_region_type *region,
                  active_index++) {
                 if (select_less) {
                     if (kw_data[active_index] < double_limit) {
-                        size_t global_index = rd_grid_get_global_index1A(
-                            region->parent_grid, active_index);
+                        size_t global_index =
+                            region->parent_grid->get_global_index1A(
+                                active_index);
                         region->active_mask[global_index] = select;
                     }
                 } else {
                     if (kw_data[active_index] >= double_limit) {
-                        size_t global_index = rd_grid_get_global_index1A(
-                            region->parent_grid, active_index);
+                        size_t global_index =
+                            region->parent_grid->get_global_index1A(
+                                active_index);
                         region->active_mask[global_index] = select;
                     }
                 }
@@ -481,14 +487,16 @@ static void rd_region_cmp_select__(rd_region_type *region, const rd::KW *kw1,
                  active_index++) {
                 if (select_less) {
                     if (kw1_data[active_index] < kw2_data[active_index]) {
-                        size_t global_index = rd_grid_get_global_index1A(
-                            region->parent_grid, active_index);
+                        size_t global_index =
+                            region->parent_grid->get_global_index1A(
+                                active_index);
                         region->active_mask[global_index] = select;
                     }
                 } else {
                     if (kw1_data[active_index] >= kw2_data[active_index]) {
-                        size_t global_index = rd_grid_get_global_index1A(
-                            region->parent_grid, active_index);
+                        size_t global_index =
+                            region->parent_grid->get_global_index1A(
+                                active_index);
                         region->active_mask[global_index] = select;
                     }
                 }
@@ -592,7 +600,7 @@ static void rd_region_select_i1i2__(rd_region_type *region, int i1, int i2,
         for (size_t j = 0; j < region->grid_ny; j++)
             for (size_t i = lo; i < hi; i++) {
                 size_t global_index =
-                    rd_grid_get_global_index3(region->parent_grid, i, j, k);
+                    region->parent_grid->get_global_index3(i, j, k);
                 region->active_mask[global_index] = select;
             }
     rd_region_invalidate_index_list(region);
@@ -625,7 +633,7 @@ static void rd_region_select_j1j2__(rd_region_type *region, int j1, int j2,
         for (size_t j = lo; j < hi; j++)
             for (size_t i = 0; i < region->grid_nx; i++) {
                 size_t global_index =
-                    rd_grid_get_global_index3(region->parent_grid, i, j, k);
+                    region->parent_grid->get_global_index3(i, j, k);
                 region->active_mask[global_index] = select;
             }
     rd_region_invalidate_index_list(region);
@@ -657,7 +665,7 @@ static void rd_region_select_k1k2__(rd_region_type *region, int k1, int k2,
         for (size_t j = 0; j < region->grid_ny; j++)
             for (size_t i = 0; i < region->grid_nx; i++) {
                 size_t global_index =
-                    rd_grid_get_global_index3(region->parent_grid, i, j, k);
+                    region->parent_grid->get_global_index3(i, j, k);
                 region->active_mask[global_index] = select;
             }
     rd_region_invalidate_index_list(region);
@@ -682,8 +690,7 @@ static void rd_region_select_from_depth__(rd_region_type *region,
                                           bool select) {
     for (size_t global_index = 0; global_index < region->grid_vol;
          global_index++) {
-        double cell_depth =
-            rd_grid_get_cdepth1(region->parent_grid, global_index);
+        double cell_depth = region->parent_grid->get_cdepth1(global_index);
         if (select_deep) {
             // The select/deselect mechanism should be applied to deep cells.
             if (cell_depth >= depth_limit)
@@ -720,8 +727,7 @@ static void rd_region_select_from_volume__(rd_region_type *region,
                                            bool select_small, bool select) {
     for (size_t global_index = 0; global_index < region->grid_vol;
          global_index++) {
-        double cell_size =
-            rd_grid_get_cell_volume1(region->parent_grid, global_index);
+        double cell_size = region->parent_grid->get_cell_volume1(global_index);
         if (select_small) {
             // The select/deselect mechanism should be applied to small cells.
             if (cell_size <= volum_limit)
@@ -759,8 +765,7 @@ static void rd_region_select_from_dz__(rd_region_type *region, double dz_limit,
                                        bool select_thin, bool select) {
     for (size_t global_index = 0; global_index < region->grid_vol;
          global_index++) {
-        double cell_dz =
-            rd_grid_get_cell_thickness1(region->parent_grid, global_index);
+        double cell_dz = region->parent_grid->get_cell_thickness1(global_index);
         if (select_thin) {
             // The select/deselect mechanism should be applied to thin cells.
             if (cell_dz <= dz_limit)
@@ -796,12 +801,10 @@ static void rd_region_select_active_cells__(rd_region_type *rd_region,
     for (size_t global_index = 0; global_index < rd_region->grid_vol;
          global_index++) {
         if (select_active) {
-            if (rd_grid_get_active_index1(rd_region->parent_grid,
-                                          global_index) >= 0)
+            if (rd_region->parent_grid->get_active_index1(global_index) >= 0)
                 rd_region->active_mask[global_index] = select;
         } else {
-            if (rd_grid_get_active_index1(rd_region->parent_grid,
-                                          global_index) < 0)
+            if (rd_region->parent_grid->get_active_index1(global_index) < 0)
                 rd_region->active_mask[global_index] = select;
         }
     }
@@ -843,7 +846,7 @@ static void rd_region_plane_select__(rd_region_type *region, const double n[3],
          global_index++) {
         double x, y, z;
         double D;
-        rd_grid_get_xyz1(region->parent_grid, global_index, &x, &y, &z);
+        region->parent_grid->get_xyz1(global_index, &x, &y, &z);
         D = a * x + b * y + c * z + d;
         if ((D >= 0) && (select_above))
             region->active_mask[global_index] = select;
@@ -903,15 +906,15 @@ static void rd_region_polygon_select__(rd_region_type *region,
             double x, y, z;
             bool inside;
             size_t global_index =
-                rd_grid_get_global_index3(region->parent_grid, i, j, define_k);
+                region->parent_grid->get_global_index3(i, j, define_k);
 
-            rd_grid_get_xyz1(region->parent_grid, global_index, &x, &y, &z);
+            region->parent_grid->get_xyz1(global_index, &x, &y, &z);
             inside = polygon->contains_point(x, y);
 
             if (select_inside == inside) {
                 for (size_t k = 0; k < region->grid_nz; k++) {
                     global_index =
-                        rd_grid_get_global_index3(region->parent_grid, i, j, k);
+                        region->parent_grid->get_global_index3(i, j, k);
                     region->active_mask[global_index] = select;
                 }
             }
@@ -944,8 +947,7 @@ static void rd_region_select_from_layer__(rd_region_type *region,
                                           int layer_value, bool select) {
     auto cells = layer_cells_equal(layer, layer_value);
     for (const auto &[i, j] : cells) {
-        size_t global_index =
-            rd_grid_get_global_index3(region->parent_grid, i, j, k);
+        size_t global_index = region->parent_grid->get_global_index3(i, j, k);
         region->active_mask[global_index] = select;
     }
     if (!cells.empty())
@@ -986,8 +988,7 @@ void rd_region_invert_selection(rd_region_type *region) {
 
 bool rd_region_contains_ijk(const rd_region_type *rd_region, size_t i, size_t j,
                             size_t k) {
-    size_t global_index =
-        rd_grid_get_global_index3(rd_region->parent_grid, i, j, k);
+    size_t global_index = rd_region->parent_grid->get_global_index3(i, j, k);
     return rd_region->active_mask[global_index];
 }
 
@@ -999,7 +1000,7 @@ bool rd_region_contains_global(const rd_region_type *rd_region,
 bool rd_region_contains_active(const rd_region_type *rd_region,
                                size_t active_index) {
     size_t global_index =
-        rd_grid_get_global_index1A(rd_region->parent_grid, active_index);
+        rd_region->parent_grid->get_global_index1A(active_index);
     return rd_region->active_mask[global_index];
 }
 
@@ -1065,8 +1066,8 @@ const std::vector<size_t> &
 rd_region_get_kw_index_list(rd_region_type *rd_region, const rd::KW *rd_kw,
                             bool force_active) {
     size_t kw_size = rd_kw->size();
-    size_t grid_active = rd_grid_get_active_size(rd_region->parent_grid);
-    size_t grid_global = rd_grid_get_global_size(rd_region->parent_grid);
+    size_t grid_active = rd_region->parent_grid->get_active_size();
+    size_t grid_global = rd_region->parent_grid->get_global_size();
 
     if (kw_size == grid_active)
         return rd_region_get_active_list(rd_region);

@@ -15,9 +15,9 @@
 void test_create(rd_grid_type *grid, rd::KW *fault_block_kw) {
     const size_t k = 0;
 
-    for (size_t j = 0; j < rd_grid_get_ny(grid); j++) {
-        for (size_t i = 0; i < rd_grid_get_nx(grid); i++) {
-            size_t g = rd_grid_get_global_index3(grid, i, j, k);
+    for (size_t j = 0; j < grid->get_ny(); j++) {
+        for (size_t i = 0; i < grid->get_nx(); i++) {
+            size_t g = grid->get_global_index3(i, j, k);
             fault_block_kw->at<int>(g) = 9;
         }
     }
@@ -29,7 +29,7 @@ void test_create(rd_grid_type *grid, rd::KW *fault_block_kw) {
         {
             auto block = fault_block_layer_iget_block(layer, 0);
             double x, y, z;
-            rd_grid_get_xyz3(grid, 4, 4, k, &x, &y, &z);
+            grid->get_xyz3(4, 4, k, &x, &y, &z);
             test_assert_double_equal(x, block->get_xc());
             test_assert_double_equal(y, block->get_yc());
         }
@@ -39,7 +39,7 @@ void test_create(rd_grid_type *grid, rd::KW *fault_block_kw) {
 }
 
 void test_create_invalid(rd_grid_type *grid) {
-    rd::KW fault_blk_kw{"FAULTBLK", rd_grid_get_global_size(grid) - 1, RD_INT};
+    rd::KW fault_blk_kw{"FAULTBLK", grid->get_global_size() - 1, RD_INT};
 
     test_assert_NULL(fault_block_layer_alloc(grid, 7));
 }
@@ -72,9 +72,9 @@ void test_trace_edge(rd_grid_type *grid) {
 
 void test_export(rd_grid_type *grid) {
     fault_block_layer_type *layer = fault_block_layer_alloc(grid, 0);
-    rd::KW rd_kw1{"FAULTBLK", rd_grid_get_global_size(grid), RD_INT};
-    rd::KW rd_kw2{"FAULTBLK", rd_grid_get_global_size(grid) + 1, RD_INT};
-    rd::KW rd_kw3{"FAULTBLK", rd_grid_get_global_size(grid), RD_FLOAT};
+    rd::KW rd_kw1{"FAULTBLK", grid->get_global_size(), RD_INT};
+    rd::KW rd_kw2{"FAULTBLK", grid->get_global_size() + 1, RD_INT};
+    rd::KW rd_kw3{"FAULTBLK", grid->get_global_size(), RD_FLOAT};
     auto block = fault_block_layer_add_block(layer, 10);
 
     block->add_cell(0, 0);
@@ -87,7 +87,7 @@ void test_export(rd_grid_type *grid) {
     test_assert_false(fault_block_layer_export(layer, &rd_kw3));
 
     {
-        size_t nx = rd_grid_get_nx(grid);
+        size_t nx = grid->get_nx();
 
         test_assert_int_equal(rd_kw1.at<int>(0), 10);
         test_assert_int_equal(rd_kw1.at<int>(1), 10);
@@ -105,12 +105,12 @@ void test_neighbours(rd_grid_type *grid) {
     const size_t k = 0;
     fault_block_layer_type *layer = fault_block_layer_alloc(grid, k);
     geo_polygon_collection_type *polylines = geo_polygon_collection_alloc();
-    std::vector<int> rd_kw_data(rd_grid_get_global_size(grid), 0);
+    std::vector<int> rd_kw_data(grid->get_global_size(), 0);
     rd_kw_data[0] = 1;
-    rd_kw_data[rd_grid_get_global_index3(grid, 3, 3, k)] = 2;
-    rd_kw_data[rd_grid_get_global_index3(grid, 4, 3, k)] = 3;
-    rd_kw_data[rd_grid_get_global_index3(grid, 5, 3, k)] = 4;
-    rd_kw_data[rd_grid_get_global_index3(grid, 4, 2, k)] = 5;
+    rd_kw_data[grid->get_global_index3(3, 3, k)] = 2;
+    rd_kw_data[grid->get_global_index3(4, 3, k)] = 3;
+    rd_kw_data[grid->get_global_index3(5, 3, k)] = 4;
+    rd_kw_data[grid->get_global_index3(4, 2, k)] = 5;
     rd::KW rd_kw{"FAULTBLK", std::move(rd_kw_data)};
     fault_block_layer_load_kw(layer, &rd_kw);
 
@@ -137,8 +137,7 @@ void test_neighbours(rd_grid_type *grid) {
 
 int main(int argc, char **argv) {
     rd_grid_ptr rd_grid = make_rectangular_grid(9, 9, 2, 1, 1, 1, NULL);
-    rd::KW fault_blk_kw{"FAULTBLK", rd_grid_get_global_size(rd_grid.get()),
-                        RD_INT};
+    rd::KW fault_blk_kw{"FAULTBLK", rd_grid->get_global_size(), RD_INT};
 
     test_create(rd_grid.get(), &fault_blk_kw);
     test_create_invalid(rd_grid.get());

@@ -38,39 +38,38 @@ TEST_CASE_METHOD(Tmpdir, "Load EGRID with coarse cell groups", "[unittest]") {
         REQUIRE(grid != nullptr);
 
         THEN("The grid reports that coarse cells are present") {
-            REQUIRE(rd_grid_have_coarse_cells(grid.get()));
-            REQUIRE(rd_grid_get_num_coarse_groups(grid.get()) == 2);
+            REQUIRE(grid->have_coarse_cells());
+            REQUIRE(grid->get_num_coarse_groups() == 2);
         }
 
         THEN("Cells in a coarse group are flagged as such, others are not") {
-            REQUIRE(rd_grid_cell_in_coarse_group1(grid.get(), 0));
-            REQUIRE(rd_grid_cell_in_coarse_group1(grid.get(), 1));
-            REQUIRE_FALSE(rd_grid_cell_in_coarse_group1(grid.get(), 2));
-            REQUIRE(rd_grid_cell_in_coarse_group1(grid.get(), size - 1));
-            REQUIRE(rd_grid_cell_in_coarse_group1(grid.get(), size - 2));
+            REQUIRE(grid->cell_in_coarse_group1(0));
+            REQUIRE(grid->cell_in_coarse_group1(1));
+            REQUIRE_FALSE(grid->cell_in_coarse_group1(2));
+            REQUIRE(grid->cell_in_coarse_group1(size - 1));
+            REQUIRE(grid->cell_in_coarse_group1(size - 2));
         }
 
         THEN("The coarse group objects are accessible by index") {
-            REQUIRE(rd_grid_iget_coarse_group(grid.get(), 0) != nullptr);
-            REQUIRE(rd_grid_iget_coarse_group(grid.get(), 1) != nullptr);
+            REQUIRE(grid->iget_coarse_group(0) != nullptr);
+            REQUIRE(grid->iget_coarse_group(1) != nullptr);
         }
 
         THEN("The grid reports no fracture cells") {
-            REQUIRE(!rd_grid_get_active_fracture_index1(grid.get(), 0));
-            REQUIRE(!rd_grid_get_active_fracture_index1(grid.get(), size / 2));
-            REQUIRE(!rd_grid_get_global_index1F(grid.get(), 0));
+            REQUIRE(!grid->get_active_fracture_index1(0));
+            REQUIRE(!grid->get_active_fracture_index1(size / 2));
+            REQUIRE(!grid->get_global_index1F(0));
         }
 
         THEN("The grid reports a consistent (empty) LGR tree") {
-            REQUIRE(rd_grid_test_lgr_consistency(grid.get()));
+            REQUIRE(grid->test_lgr_consistency());
         }
 
         THEN("rd_grid_init_actnum_data returns the actnum") {
             std::vector<int> actnum(size);
-            rd_grid_init_actnum_data(grid.get(), actnum.data());
+            grid->init_actnum_data(actnum.data());
             for (size_t i = 0; i < size; i++)
-                REQUIRE(actnum[i] ==
-                        (rd_grid_cell_active1(grid.get(), i) ? 1 : 0));
+                REQUIRE(actnum[i] == (grid->cell_active1(i) ? 1 : 0));
         }
     }
 }
@@ -94,15 +93,15 @@ TEST_CASE_METHOD(Tmpdir, "Load EGRID with non-consecutive coarse group numbers",
         REQUIRE(grid != nullptr);
 
         THEN("rd_grid_get_num_coarse_groups counts only the groups in use") {
-            REQUIRE(rd_grid_have_coarse_cells(grid.get()));
-            REQUIRE(rd_grid_get_num_coarse_groups(grid.get()) == 2);
+            REQUIRE(grid->have_coarse_cells());
+            REQUIRE(grid->get_num_coarse_groups() == 2);
         }
 
         THEN("rd_grid_iget_coarse_group returns a non-null object for used "
              "group numbers and null for the skipped one") {
-            REQUIRE(rd_grid_iget_coarse_group(grid.get(), 0) != nullptr);
-            REQUIRE(rd_grid_iget_coarse_group(grid.get(), 1) == nullptr);
-            REQUIRE(rd_grid_iget_coarse_group(grid.get(), 2) != nullptr);
+            REQUIRE(grid->iget_coarse_group(0) != nullptr);
+            REQUIRE(grid->iget_coarse_group(1) == nullptr);
+            REQUIRE(grid->iget_coarse_group(2) != nullptr);
         }
     }
 }
@@ -123,13 +122,11 @@ TEST_CASE_METHOD(Tmpdir, "Load EGRID with extreme coarse group numbers",
         REQUIRE(grid != nullptr);
 
         THEN("only the used group is stored") {
-            REQUIRE(rd_grid_get_num_coarse_groups(grid.get()) == 1);
-            REQUIRE(rd_grid_iget_coarse_group(
-                        grid.get(), std::numeric_limits<int>::max() - 1) !=
-                    nullptr);
-            REQUIRE(rd_grid_iget_coarse_group(grid.get(), 0) == nullptr);
-            REQUIRE(rd_grid_iget_coarse_group(
-                        grid.get(), std::numeric_limits<int>::max()) ==
+            REQUIRE(grid->get_num_coarse_groups() == 1);
+            REQUIRE(grid->iget_coarse_group(std::numeric_limits<int>::max() -
+                                            1) != nullptr);
+            REQUIRE(grid->iget_coarse_group(0) == nullptr);
+            REQUIRE(grid->iget_coarse_group(std::numeric_limits<int>::max()) ==
                     nullptr);
         }
     }
@@ -143,9 +140,9 @@ TEST_CASE_METHOD(Tmpdir, "Load EGRID with extreme coarse group numbers",
         REQUIRE(grid != nullptr);
 
         THEN("the cells are not part of any coarse group") {
-            REQUIRE(rd_grid_get_num_coarse_groups(grid.get()) == 0);
+            REQUIRE(grid->get_num_coarse_groups() == 0);
             for (size_t i = 0; i < size; i++)
-                REQUIRE(!rd_grid_cell_in_coarse_group1(grid.get(), i));
+                REQUIRE(!grid->cell_in_coarse_group1(i));
         }
     }
 }
