@@ -769,67 +769,41 @@ static void rd_cell_fwrite_GRID(const rd::Grid *grid, const rd_cell_type &cell,
     corners_kw->fwrite(fortio);
 }
 
-static double max2(double x1, double x2) { return (x1 > x2) ? x1 : x2; }
-
-static double min2(double x1, double x2) { return (x1 < x2) ? x1 : x2; }
-
-static double min4(double x1, double x2, double x3, double x4) {
-    return min2(min2(x1, x2), min2(x3, x4));
-}
-
-static double max4(double x1, double x2, double x3, double x4) {
-    return max2(max2(x1, x2), max2(x3, x4));
-}
-
-static double max8(double x1, double x2, double x3, double x4, double x5,
-                   double x6, double x7, double x8) {
-    return max2(max4(x1, x2, x3, x4), max4(x5, x6, x7, x8));
-}
-
-static double min8(double x1, double x2, double x3, double x4, double x5,
-                   double x6, double x7, double x8) {
-    return min2(min4(x1, x2, x3, x4), min4(x5, x6, x7, x8));
-}
-
 static double rd_cell_min_z(const rd_cell_type &cell) {
-    return min4(cell.corner_list[0].z, cell.corner_list[1].z,
-                cell.corner_list[2].z, cell.corner_list[3].z);
+    const auto &c = cell.corner_list;
+    return std::min({c[0].z, c[1].z, c[2].z, c[3].z});
 }
 
 static double rd_cell_max_z(const rd_cell_type &cell) {
-    return max4(cell.corner_list[4].z, cell.corner_list[5].z,
-                cell.corner_list[6].z, cell.corner_list[7].z);
+    const auto &c = cell.corner_list;
+    return std::max({c[4].z, c[5].z, c[6].z, c[7].z});
 }
 
 /** the grid can be rotated so that it is not safe to consider only one
     plane for the x/y min/max. */
 
 static double rd_cell_min_x(const rd_cell_type &cell) {
-    return min8(cell.corner_list[0].x, cell.corner_list[1].x,
-                cell.corner_list[2].x, cell.corner_list[3].x,
-                cell.corner_list[4].x, cell.corner_list[5].x,
-                cell.corner_list[6].x, cell.corner_list[7].x);
+    const auto &c = cell.corner_list;
+    return std::min(
+        {c[0].x, c[1].x, c[2].x, c[3].x, c[4].x, c[5].x, c[6].x, c[7].x});
 }
 
 static double rd_cell_max_x(const rd_cell_type &cell) {
-    return max8(cell.corner_list[0].x, cell.corner_list[1].x,
-                cell.corner_list[2].x, cell.corner_list[3].x,
-                cell.corner_list[4].x, cell.corner_list[5].x,
-                cell.corner_list[6].x, cell.corner_list[7].x);
+    const auto &c = cell.corner_list;
+    return std::max(
+        {c[0].x, c[1].x, c[2].x, c[3].x, c[4].x, c[5].x, c[6].x, c[7].x});
 }
 
 static double rd_cell_min_y(const rd_cell_type &cell) {
-    return min8(cell.corner_list[0].y, cell.corner_list[1].y,
-                cell.corner_list[2].y, cell.corner_list[3].y,
-                cell.corner_list[4].y, cell.corner_list[5].y,
-                cell.corner_list[6].y, cell.corner_list[7].y);
+    const auto &c = cell.corner_list;
+    return std::min(
+        {c[0].y, c[1].y, c[2].y, c[3].y, c[4].y, c[5].y, c[6].y, c[7].y});
 }
 
 static double rd_cell_max_y(const rd_cell_type &cell) {
-    return max8(cell.corner_list[0].y, cell.corner_list[1].y,
-                cell.corner_list[2].y, cell.corner_list[3].y,
-                cell.corner_list[4].y, cell.corner_list[5].y,
-                cell.corner_list[6].y, cell.corner_list[7].y);
+    const auto &c = cell.corner_list;
+    return std::max(
+        {c[0].y, c[1].y, c[2].y, c[3].y, c[4].y, c[5].y, c[6].y, c[7].y});
 }
 
 /** The problem is that some grids have invalid cells. Typically
