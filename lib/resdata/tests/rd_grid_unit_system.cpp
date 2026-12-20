@@ -10,18 +10,18 @@
 
 void test_EGRID(const char *filename, UnitSystem unit_system) {
     rd_grid_ptr grid = make_rectangular_grid(4, 4, 2, 1, 1, 1, NULL);
-    rd_grid_fwrite_EGRID2(grid.get(), filename, unit_system);
+    grid->fwrite_EGRID2(filename, unit_system);
 
     rd_grid_ptr grid2 = read_grid(filename);
-    test_assert_true(rd_grid_get_unit_system(grid2.get()) == unit_system);
+    test_assert_true(grid2->get_unit_system() == unit_system);
 }
 
 void test_GRID(const char *filename, UnitSystem unit_system) {
     rd_grid_ptr grid = make_rectangular_grid(4, 4, 2, 1, 1, 1, NULL);
-    rd_grid_fwrite_GRID2(grid.get(), filename, unit_system);
+    grid->fwrite_GRID2(filename, unit_system);
 
     rd_grid_ptr grid2 = read_grid(filename);
-    test_assert_true(rd_grid_get_unit_system(grid2.get()) == unit_system);
+    test_assert_true(grid2->get_unit_system() == unit_system);
 }
 
 int main(int argc, char **argv) {

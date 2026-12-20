@@ -37,10 +37,9 @@ int main(int argc, char **argv) {
     if (init->has_kw("MULTPV"))
         multpv = init->get_kw("MULTPV", 0);
 
-    for (size_t iactive = 0; iactive < rd_grid_get_nactive(grid.get());
-         ++iactive) {
-        size_t iglobal = rd_grid_get_global_index1A(grid.get(), iactive);
-        double grid_volume = rd_grid_get_cell_volume1(grid.get(), iglobal);
+    for (size_t iactive = 0; iactive < grid->get_nactive(); ++iactive) {
+        size_t iglobal = grid->get_global_index1A(iactive);
+        double grid_volume = grid->get_cell_volume1(iglobal);
         double eclipse_volume =
             porv_kw->at<float>(iglobal) / poro_kw->at<float>(iactive);
 
@@ -65,8 +64,7 @@ int main(int argc, char **argv) {
            100 * total_diff / total_volume);
 
     if (error_found) {
-        printf("Error_count: %d / %zu \n", error_count,
-               rd_grid_get_nactive(grid.get()));
+        printf("Error_count: %d / %zu \n", error_count, grid->get_nactive());
         exit(1);
     } else
         exit(0);

@@ -40,10 +40,10 @@ void FaultBlock::assert_center() {
         double new_yc = 0;
 
         for (const auto &[i, j] : index_list) {
-            size_t g = rd_grid_get_global_index3(grid, i, j, k);
+            size_t g = grid->get_global_index3(i, j, k);
             double x, y, z;
 
-            rd_grid_get_xyz1(grid, g, &x, &y, &z);
+            grid->get_xyz1(g, &x, &y, &z);
             new_xc += x;
             new_yc += y;
         }
@@ -71,7 +71,7 @@ FaultBlockCell FaultBlock::export_cell(size_t index) const {
     cell.j = j;
     cell.k = k;
 
-    rd_grid_get_xyz3(grid, cell.i, cell.j, cell.k, &cell.x, &cell.y, &cell.z);
+    grid->get_xyz3(cell.i, cell.j, cell.k, &cell.x, &cell.y, &cell.z);
     return cell;
 }
 
@@ -79,7 +79,7 @@ std::vector<size_t> FaultBlock::get_global_index_list() const {
     std::vector<size_t> global_index_list;
     global_index_list.reserve(index_list.size());
     for (const auto &[i, j] : index_list)
-        global_index_list.push_back(rd_grid_get_global_index3(grid, i, j, k));
+        global_index_list.push_back(grid->get_global_index3(i, j, k));
     return global_index_list;
 }
 
@@ -103,7 +103,7 @@ std::vector<std::tuple<double, double, size_t>> FaultBlock::trace_edge() const {
         const auto &p = corner_list[idx];
         double x, y, z;
 
-        rd_grid_get_corner_xyz(grid, p.i, p.j, k, &x, &y, &z);
+        grid->get_corner_xyz(p.i, p.j, k, &x, &y, &z);
         edge.emplace_back(x, y, cell_list.at(idx));
     }
     return edge;
@@ -112,13 +112,13 @@ std::vector<std::tuple<double, double, size_t>> FaultBlock::trace_edge() const {
 bool FaultBlock::neighbour_xpolyline(
     size_t i1, size_t j1, size_t i2, size_t j2,
     const geo_polygon_collection_type *polylines) const {
-    size_t g1 = rd_grid_get_global_index3(grid, i1, j1, k);
-    size_t g2 = rd_grid_get_global_index3(grid, i2, j2, k);
+    size_t g1 = grid->get_global_index3(i1, j1, k);
+    size_t g2 = grid->get_global_index3(i2, j2, k);
     double x1, y1, z1;
     double x2, y2, z2;
 
-    rd_grid_get_xyz1(grid, g1, &x1, &y1, &z1);
-    rd_grid_get_xyz1(grid, g2, &x2, &y2, &z2);
+    grid->get_xyz1(g1, &x1, &y1, &z1);
+    grid->get_xyz1(g2, &x2, &y2, &z2);
 
     for (size_t i = 0; i < geo_polygon_collection_size(polylines); i++) {
         std::shared_ptr<rd::Polygon> polyline =
@@ -144,7 +144,7 @@ bool FaultBlock::connected_neighbour(
 
     /* Inactive cells do "not exist" - can not be connected neighbour
     with an inactive cell. */
-    if (!rd_grid_cell_active3(grid, i2, j2, k))
+    if (!grid->cell_active3(i2, j2, k))
         return false;
 
     int cell_id = layer_iget_cell_value(layer, i1, j1);

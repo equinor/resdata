@@ -123,19 +123,18 @@ bool fault_block_layer_scan_kw(fault_block_layer_type *layer,
                                const rd::KW *fault_block_kw) {
     bool assign_zero = true;
 
-    if (fault_block_kw->size() != rd_grid_get_global_size(layer->grid))
+    if (fault_block_kw->size() != layer->grid->get_global_size())
         return false;
     else if (!rd_type_is_int(fault_block_kw->data_type()))
         return false;
     else {
         int max_block_id = 0;
-        auto work_layer = make_layer(rd_grid_get_nx(layer->grid),
-                                     rd_grid_get_ny(layer->grid));
+        auto work_layer =
+            make_layer(layer->grid->get_nx(), layer->grid->get_ny());
 
-        for (size_t j = 0; j < rd_grid_get_ny(layer->grid); j++) {
-            for (size_t i = 0; i < rd_grid_get_nx(layer->grid); i++) {
-                size_t g =
-                    rd_grid_get_global_index3(layer->grid, i, j, layer->k);
+        for (size_t j = 0; j < layer->grid->get_ny(); j++) {
+            for (size_t i = 0; i < layer->grid->get_nx(); i++) {
+                size_t g = layer->grid->get_global_index3(i, j, layer->k);
                 int block_id = fault_block_kw->at<int>(g);
 
                 if (block_id > 0) {
@@ -161,15 +160,14 @@ bool fault_block_layer_scan_kw(fault_block_layer_type *layer,
 
 bool fault_block_layer_load_kw(fault_block_layer_type *layer,
                                const rd::KW *fault_block_kw) {
-    if (fault_block_kw->size() != rd_grid_get_global_size(layer->grid))
+    if (fault_block_kw->size() != layer->grid->get_global_size())
         return false;
     else if (!rd_type_is_int(fault_block_kw->data_type()))
         return false;
     else {
-        for (size_t j = 0; j < rd_grid_get_ny(layer->grid); j++) {
-            for (size_t i = 0; i < rd_grid_get_nx(layer->grid); i++) {
-                size_t g =
-                    rd_grid_get_global_index3(layer->grid, i, j, layer->k);
+        for (size_t j = 0; j < layer->grid->get_ny(); j++) {
+            for (size_t i = 0; i < layer->grid->get_nx(); i++) {
+                size_t g = layer->grid->get_global_index3(i, j, layer->k);
                 int block_id = fault_block_kw->at<int>(g);
                 if (block_id > 0) {
                     fault_block_layer_add_block(layer, block_id);
@@ -187,7 +185,7 @@ bool fault_block_layer_load_kw(fault_block_layer_type *layer,
 }
 
 fault_block_layer_type *fault_block_layer_alloc(rd_grid_type *grid, size_t k) {
-    if (k >= rd_grid_get_nz(grid))
+    if (k >= grid->get_nz())
         return NULL;
     else {
         std::unique_ptr<fault_block_layer_type> layer(
@@ -197,8 +195,7 @@ fault_block_layer_type *fault_block_layer_alloc(rd_grid_type *grid, size_t k) {
         layer->k = k;
         layer->block_map.clear();
         layer->blocks = std::vector<std::shared_ptr<FaultBlock>>();
-        layer->layer.reset(
-            layer_alloc(rd_grid_get_nx(grid), rd_grid_get_ny(grid)));
+        layer->layer.reset(layer_alloc(grid->get_nx(), grid->get_ny()));
 
         return layer.release();
     }
@@ -261,11 +258,10 @@ void fault_block_layer_insert_block_content(fault_block_layer_type *layer,
 bool fault_block_layer_export(const fault_block_layer_type *layer,
                               rd::KW *faultblock_kw) {
     if (rd_type_is_int(faultblock_kw->data_type()) &&
-        (faultblock_kw->size() == rd_grid_get_global_size(layer->grid))) {
-        for (size_t j = 0; j < rd_grid_get_ny(layer->grid); j++) {
-            for (size_t i = 0; i < rd_grid_get_nx(layer->grid); i++) {
-                size_t g =
-                    rd_grid_get_global_index3(layer->grid, i, j, layer->k);
+        (faultblock_kw->size() == layer->grid->get_global_size())) {
+        for (size_t j = 0; j < layer->grid->get_ny(); j++) {
+            for (size_t i = 0; i < layer->grid->get_nx(); i++) {
+                size_t g = layer->grid->get_global_index3(i, j, layer->k);
                 int cell_value =
                     layer_iget_cell_value(layer->layer.get(), i, j);
                 faultblock_kw->at<int>(g) = cell_value;

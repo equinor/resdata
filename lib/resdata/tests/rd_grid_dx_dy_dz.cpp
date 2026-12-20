@@ -36,12 +36,12 @@ void test_dxdydz(const std::string &grid_fname, const std::string &init_fname) {
     rd::KW *dx = init_file->get_kw("DX", 0);
     rd::KW *dy = init_file->get_kw("DY", 0);
     rd::KW *dz = init_file->get_kw("DZ", 0);
-    for (size_t a = 0; a < rd_grid_get_active_size(grid.get()); a += 100) {
-        size_t g = rd_grid_get_global_index1A(grid.get(), a);
+    for (size_t a = 0; a < grid->get_active_size(); a += 100) {
+        size_t g = grid->get_global_index1A(a);
 
-        double dxg = rd_grid_get_cell_dx1(grid.get(), g);
-        double dyg = rd_grid_get_cell_dy1(grid.get(), g);
-        double dzg = rd_grid_get_cell_dz1(grid.get(), g);
+        double dxg = grid->get_cell_dx1(g);
+        double dyg = grid->get_cell_dy1(g);
+        double dzg = grid->get_cell_dz1(g);
 
         double dxi = dx->at<float>(a);
         double dyi = dy->at<float>(a);

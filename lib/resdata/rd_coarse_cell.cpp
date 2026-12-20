@@ -73,8 +73,8 @@
    current grid active_index == 3 will point to the coarse cell, and
    all the cells in the coarse region will:
 
-     - rd_grid_cell_active1( grid , global_index)      => True
-     - rd_grid_get_active_index1( grid , global_index) => 3
+     - grid->cell_active1(global_index)      => True
+     - grid->get_active_index1(global_index) => 3
 
 
 

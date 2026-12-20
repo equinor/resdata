@@ -14,10 +14,10 @@ int main(int argc, char **argv) {
     rd_grid_ptr rd_grid = read_grid(grid_file);
     auto rd_file = rd::File::open(grid_file);
 
-    rd_grid_test_lgr_consistency(rd_grid.get());
+    rd_grid->test_lgr_consistency();
 
     if (rd_file->num_named_kw(COORD_KW))
         test_assert_size_t_equal(rd_file->num_named_kw(COORD_KW) - 1,
-                                 rd_grid_get_num_lgr(rd_grid.get()));
+                                 rd_grid->get_num_lgr());
     exit(0);
 }

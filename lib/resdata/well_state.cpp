@@ -180,7 +180,7 @@ void WellState::add_LGR_connections(const rd_grid_type *grid,
     // Go through all the LGRs and add connections; both in the bulk
     // grid and as wellhead.
 
-    size_t num_lgr = rd_grid_get_num_lgr(grid);
+    size_t num_lgr = grid->get_num_lgr();
     for (size_t lgr_index = 0; lgr_index < num_lgr; lgr_index++) {
         auto lgr_view = file_view->blockview(LGR_KW, LGR_KW, lgr_index);
         /* Even though the grid has LGR information the restart file is not required
@@ -189,7 +189,7 @@ void WellState::add_LGR_connections(const rd_grid_type *grid,
            assumption that if the grid has LGR information then the corresponding LGR
            information can also be found in the restart file. */
         if (lgr_view) {
-            const char *grid_name = rd_grid_iget_lgr_name(grid, lgr_index);
+            const char *grid_name = grid->iget_lgr_name(lgr_index);
             auto well_nr = get_lgr_well_nr(lgr_view.get());
             if (well_nr)
                 add_connections(lgr_view.get(), grid_name, lgr_index + 1,

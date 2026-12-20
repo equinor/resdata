@@ -12,7 +12,7 @@
 #include "tmpdir.hpp"
 
 bool grid_equal(const rd_grid_ptr &g1, const rd_grid_ptr &g2) {
-    return rd_grid_compare(g1.get(), g2.get(), true, true, true);
+    return g1->compare(g2.get(), true, true, true);
 }
 
 TEST_CASE("rd_grid_compare on unequal grids", "[unittest]") {
@@ -55,11 +55,11 @@ TEST_CASE("rd_grid_compare on unequal grids", "[unittest]") {
     GIVEN("Two grids differing in NNC information") {
         auto g1 = make_rectangular_grid(2, 2, 2, 1, 1, 1, nullptr);
         auto g2 = make_rectangular_grid(2, 2, 2, 1, 1, 1, nullptr);
-        rd_grid_add_self_nnc(g1.get(), 0, 1, 0);
+        g1->add_self_nnc(0, 1, 0);
 
         THEN("The grids are unequal") { REQUIRE_FALSE(grid_equal(g1, g2)); }
         THEN("The grids are equal with include_nnc=false") {
-            REQUIRE(rd_grid_compare(g1.get(), g2.get(), true, false, true));
+            REQUIRE(g1->compare(g2.get(), true, false, true));
         }
         THEN("Each grid is equal to itself") {
             REQUIRE(grid_equal(g1, g1));
@@ -177,12 +177,12 @@ TEST_CASE_METHOD(Tmpdir,
 
         WHEN("Writing the dual-porosity grid as a GRID") {
             auto grid_filename = dirname / "DUALP.GRID";
-            rd_grid_fwrite_GRID2(g1.get(), grid_filename.string().c_str(),
-                                 UnitSystem::METRIC);
+            g1->fwrite_GRID2(grid_filename.string().c_str(),
+                             UnitSystem::METRIC);
             REQUIRE(fs::exists(grid_filename));
             auto reloaded = read_grid(grid_filename);
             REQUIRE(reloaded != nullptr);
-            REQUIRE(rd_grid_dual_grid(reloaded.get()));
+            REQUIRE(reloaded->dual_grid());
 
             AND_THEN("Reloaded grid is equal to inital grid") {
                 REQUIRE(grid_equal(g1, reloaded));

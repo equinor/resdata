@@ -639,10 +639,10 @@ size_t layer_count_equal(const layer_type *layer, int value) {
 
 void layer_update_active(layer_type *layer, const rd_grid_type *grid,
                          size_t k) {
-    for (size_t j = 0; j < rd_grid_get_ny(grid); j++) {
-        for (size_t i = 0; i < rd_grid_get_nx(grid); i++) {
+    for (size_t j = 0; j < grid->get_ny(); j++) {
+        for (size_t i = 0; i < grid->get_nx(); i++) {
             Cell &cell = layer->interior_cell(i, j);
-            cell.active = rd_grid_cell_active3(grid, i, j, k);
+            cell.active = grid->cell_active3(i, j, k);
         }
     }
 }

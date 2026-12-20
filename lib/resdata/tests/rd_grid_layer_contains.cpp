@@ -7,16 +7,15 @@
 void test_layer(rd_grid_type *grid) {
     size_t g;
 
-    for (g = 0; g < rd_grid_get_global_size(grid); g += 25) {
+    for (g = 0; g < grid->get_global_size(); g += 25) {
         double x, y, z;
         size_t i, j, k;
 
-        rd_grid_get_xyz1(grid, g, &x, &y, &z);
-        rd_grid_get_ijk1(grid, g, &i, &j, &k);
+        grid->get_xyz1(g, &x, &y, &z);
+        grid->get_ijk1(g, &i, &j, &k);
         {
             size_t find_i, find_j;
-            test_assert_true(
-                rd_grid_get_ij_from_xy(grid, x, y, k, &find_i, &find_j));
+            test_assert_true(grid->get_ij_from_xy(x, y, k, &find_i, &find_j));
             test_assert_size_t_equal(i, find_i);
             test_assert_size_t_equal(j, find_j);
         }

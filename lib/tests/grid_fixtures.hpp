@@ -71,11 +71,11 @@ inline void write_egrid_gridhead(ERT::FortIO &fortio, size_t gnx, size_t gny,
 }
 
 inline void write_egrid_grid_body(rd_grid_type *grid, ERT::FortIO &fortio) {
-    auto coord = rd_grid_alloc_coord_kw(grid);
+    auto coord = grid->alloc_coord_kw();
     coord->fwrite(fortio);
-    auto zcorn = rd_grid_alloc_zcorn_kw(grid);
+    auto zcorn = grid->alloc_zcorn_kw();
     zcorn->fwrite(fortio);
-    auto actnum = rd_grid_alloc_actnum_kw(grid);
+    auto actnum = grid->alloc_actnum_kw();
     actnum->fwrite(fortio);
 }
 
@@ -129,12 +129,11 @@ inline void write_lgr_egrid_section(ERT::FortIO &fortio,
                                     size_t host_global) {
     write_char8_kw(fortio, LGR_KW, {name});
     write_char8_kw(fortio, LGR_PARENT_KW, {parent});
-    write_egrid_gridhead(fortio, rd_grid_get_nx(lgr.get()),
-                         rd_grid_get_ny(lgr.get()), rd_grid_get_nz(lgr.get()),
+    write_egrid_gridhead(fortio, lgr->get_nx(), lgr->get_ny(), lgr->get_nz(),
                          grid_nr);
     write_egrid_grid_body(lgr.get(), fortio);
 
-    const size_t lgr_size = rd_grid_get_global_size(lgr.get());
+    const size_t lgr_size = lgr->get_global_size();
     std::vector<int> hostnum(lgr_size, static_cast<int>(host_global));
     write_int_kw(fortio, HOSTNUM_KW, hostnum);
 
@@ -432,9 +431,9 @@ inline void write_egrid_dual_porosity(const fs::path &filename, size_t nx,
     write_egrid_filehead(fortio, FILEHEAD_DUAL_POROSITY);
     write_egrid_gridhead(fortio, nx, ny, nz, 0);
 
-    auto coord = rd_grid_alloc_coord_kw(grid.get());
+    auto coord = grid->alloc_coord_kw();
     coord->fwrite(fortio);
-    auto zcorn = rd_grid_alloc_zcorn_kw(grid.get());
+    auto zcorn = grid->alloc_zcorn_kw();
     zcorn->fwrite(fortio);
 
     const size_t size = nx * ny * nz;

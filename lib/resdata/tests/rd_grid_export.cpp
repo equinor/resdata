@@ -14,30 +14,30 @@ void export_actnum(const rd_grid_type *rd_grid, rd::File *rd_file) {
     rd::KW *actnum_kw = rd_file->get_kw("ACTNUM", 0);
     std::vector<int> actnum(actnum_kw->size());
 
-    rd_grid_init_actnum_data(rd_grid, actnum.data());
+    rd_grid->init_actnum_data(actnum.data());
     for (size_t i = 0; i < actnum_kw->size(); i++)
         test_assert_int_equal(actnum[i], actnum_kw->at<int>(i));
 }
 
 void export_coord(const rd_grid_type *grid, rd::File *rd_file) {
     rd::KW *coord_kw = rd_file->get_kw("COORD", 0);
-    test_assert_true(coord_kw->size() == rd_grid_get_coord_size(grid));
+    test_assert_true(coord_kw->size() == grid->get_coord_size());
     {
-        const size_t coord_size = rd_grid_get_coord_size(grid);
+        const size_t coord_size = grid->get_coord_size();
         std::vector<float> coord_float(coord_size);
 
-        rd_grid_init_coord_data(grid, coord_float.data());
+        grid->init_coord_data(coord_float.data());
     }
 }
 
 void export_zcorn(const rd_grid_type *grid, rd::File *rd_file) {
     rd::KW *zcorn_kw = rd_file->get_kw("ZCORN", 0);
-    test_assert_true(zcorn_kw->size() == rd_grid_get_zcorn_size(grid));
+    test_assert_true(zcorn_kw->size() == grid->get_zcorn_size());
     {
-        const size_t zcorn_size = rd_grid_get_zcorn_size(grid);
+        const size_t zcorn_size = grid->get_zcorn_size();
         std::vector<float> zcorn_float(zcorn_size);
 
-        rd_grid_init_zcorn_data(grid, zcorn_float.data());
+        grid->init_zcorn_data(zcorn_float.data());
 
         for (size_t i = 0; i < zcorn_size; i++) {
             test_assert_float_equal(zcorn_float[i], zcorn_kw->at<float>(i));
@@ -48,7 +48,7 @@ void export_zcorn(const rd_grid_type *grid, rd::File *rd_file) {
 void export_mapaxes(const rd_grid_type *grid, rd::File *rd_file) {
     if (rd_file->has_kw("MAPAXES")) {
         rd::KW *mapaxes_kw = rd_file->get_kw("MAPAXES", 0);
-        test_assert_true(rd_grid_use_mapaxes(grid));
+        test_assert_true(grid->use_mapaxes());
         test_assert_size_t_equal(mapaxes_kw->size(), 6);
     }
 }
@@ -61,14 +61,14 @@ int main(int argc, char **argv) {
         if (argc == 1) {
             rd_grid_ptr grid = make_rectangular_grid(4, 4, 2, 1, 1, 1, NULL);
             grid_file = test_grid;
-            rd_grid_fwrite_EGRID(grid.get(), grid_file, true);
+            grid->fwrite_EGRID(grid_file, true);
         } else
             grid_file = argv[1];
 
         {
             rd_grid_ptr rd_grid = read_grid(grid_file);
             if (argc == 1)
-                test_assert_true(rd_grid_get_unit_system(rd_grid.get()) ==
+                test_assert_true(rd_grid->get_unit_system() ==
                                  UnitSystem::METRIC);
             auto rd_file = rd::File::open(grid_file);
 
