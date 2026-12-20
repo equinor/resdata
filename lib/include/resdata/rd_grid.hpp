@@ -63,6 +63,10 @@ public:
     /** False for cells which have no geometry in the file. */
     virtual bool cell_has_geometry(size_t) const { return true; }
 
+    /** False for grids whose cells are exact by construction, and so are never
+        checked for suspicious geometry by cell_invalid1. */
+    virtual bool cells_can_be_invalid() const { return true; }
+
     /** Recounts the active indices from actnum and the coarse groups. */
     void update_active_index();
     /** matrix is 0 and fracture is 1 */
@@ -91,8 +95,6 @@ public:
         before the first cell of each block of rank_block_size cells. */
     std::array<std::vector<uint32_t>, 2> rank_blocks;
     static constexpr size_t rank_block_size = 32;
-    /** Cells with geometry that is suspicious, see taint_cells. */
-    std::vector<bool> tainted;
 
     const rd::Grid *global_grid; /* the global grid
                                         - NULL for the main grid. */

@@ -806,8 +806,8 @@ static double rd_cell_max_y(const rd::CellCorners &c) {
     so on.
 
     To keep these cells out of the real-world (i.e. involving utm
-    coordinates) computations they are marked as 'tainted' in this
-    function. The tainting procedure is completely heuristic, and
+    coordinates) computations they are considered 'tainted' by
+    rd_cell_is_tainted(). The tainting procedure is completely heuristic, and
     probably wrong.
 
     --------------
@@ -1182,23 +1182,6 @@ rd::Grid::get_cell_z_range(size_t global_index, size_t, size_t, size_t) const {
     rd::CellCorners corners;
     this->get_cell_corners(global_index, corners);
     return {rd_cell_min_z(corners), rd_cell_max_z(corners)};
-}
-
-/** this function uses heuristics in an attempt to mark cells with
-    wrong geometry - see further comments in the function
-    rd_cell_taint_cell() which actually does it. */
-static void taint_cells(rd::Grid *rd_grid) {
-    const ptrdiff_t size = static_cast<ptrdiff_t>(rd_grid->size);
-    // vector<bool> packs bits, so threads cannot write it concurrently.
-    std::vector<uint8_t> result(rd_grid->size);
-#pragma omp parallel for
-    for (ptrdiff_t g = 0; g < size; g++) {
-        rd::CellCorners corners;
-        const size_t gi = static_cast<size_t>(g);
-        rd_grid->get_cell_corners(gi, corners);
-        result[gi] = rd_cell_is_tainted(rd_grid->actnum[gi], corners);
-    }
-    rd_grid->tainted.assign(result.begin(), result.end());
 }
 
 /** will create a new blank grid instance. if the global_grid argument
@@ -1899,7 +1882,6 @@ alloc_GRDECL_kw__(rd::Grid *global_grid, int dualp_flag, bool apply_mapaxes,
 
         init_coarse_cells(rd_grid.get());
         rd_grid->update_active_index();
-        taint_cells(rd_grid.get());
     }
     return rd_grid;
 }
@@ -2248,7 +2230,6 @@ static rd_grid_ptr alloc_GRID_data__(rd::Grid *global_grid,
 
         init_coarse_cells(grid.get());
         grid->update_active_index();
-        taint_cells(grid.get());
     }
     return grid;
 }
@@ -2941,9 +2922,6 @@ static bool cell_contains_xyz3(const rd::Grid *rd_grid, size_t i, size_t j,
     // Chooses the approperiate decomposition method for the cell (0 or 1)
     int method = static_cast<int>((i + j + k) % 2);
 
-    if (rd_grid->cell_invalid1(global_index))
-        return false;
-
     // Pruning, first on z as that is cheap for most grid types.
     const auto [z_min, z_max] =
         rd_grid->get_cell_z_range(global_index, i, j, k);
@@ -2952,6 +2930,10 @@ static bool cell_contains_xyz3(const rd::Grid *rd_grid, size_t i, size_t j,
 
     rd::CellCorners corners;
     rd_grid->get_cell_corners(global_index, corners);
+
+    if (rd_grid->cells_can_be_invalid() &&
+        rd_cell_is_tainted(rd_grid->actnum[global_index], corners))
+        return false;
 
     if (!cube_contains(corners, &p))
         return false;
@@ -3437,7 +3419,11 @@ bool rd::Grid::cell_active3(size_t i, size_t j, size_t k) const {
 }
 
 bool rd::Grid::cell_invalid1(size_t global_index) const {
-    return !this->tainted.empty() && this->tainted.at(global_index);
+    if (!this->cells_can_be_invalid())
+        return false;
+    rd::CellCorners corners;
+    this->get_cell_corners(global_index, corners);
+    return rd_cell_is_tainted(this->actnum.at(global_index), corners);
 }
 
 bool rd::Grid::cell_valid1(size_t global_index) const {

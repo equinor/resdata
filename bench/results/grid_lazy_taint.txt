@@ -1,0 +1,16 @@
+grid benchmark: mean time (ms) and peak memory growth (MiB)
+EGRID                        cell_volume       105.7      0.0
+EGRID                        find_cell        2073.1      1.0
+EGRID                        read                2.2      5.4
+GRDECL_partial_compression   cell_volume       108.6      0.0
+GRDECL_partial_compression   find_cell        1994.7      0.6
+GRDECL_partial_compression   read             1114.9     23.0
+GRDECL_sparse                cell_volume       103.1      0.0
+GRDECL_sparse                find_cell        2063.7      0.7
+GRDECL_sparse                read               66.7      8.1
+GRDECL_uncompressed          cell_volume       113.9      0.0
+GRDECL_uncompressed          find_cell        2024.7      0.6
+GRDECL_uncompressed          read             1332.9     25.7
+GRID                         cell_volume        98.3      0.0
+GRID                         find_cell        1994.7      1.0
+GRID                         read              316.8     24.6

@@ -110,6 +110,7 @@ public:
 /** A grid of identical parallelepipeds spanned by three vectors. */
 class RegularGrid : public Grid {
 public:
+    bool cells_can_be_invalid() const override { return false; }
     std::array<double, 3> ivec{};
     std::array<double, 3> jvec{};
     std::array<double, 3> kvec{};
