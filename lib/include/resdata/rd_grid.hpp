@@ -86,7 +86,7 @@ public:
     /** The activity of each cell as read: bit 1 is matrix, bit 2 is fracture.
         Active indices are not stored, they are counted from this when asked
         for, using rank_blocks as a skip list. */
-    std::vector<uint8_t> actnum;
+    std::vector<int> actnum;
     /** For matrix (0) and fracture (1) the number of active indices handed out
         before the first cell of each block of rank_block_size cells. */
     std::array<std::vector<uint32_t>, 2> rank_blocks;

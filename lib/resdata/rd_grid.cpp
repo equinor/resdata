@@ -1285,8 +1285,7 @@ static void set_cell_EGRID(rd::Grid *rd_grid, size_t global_index,
     if (actnum == NULL)
         rd_grid->actnum.at(global_index) = CELL_ACTIVE;
     else
-        rd_grid->actnum.at(global_index) =
-            static_cast<uint8_t>(actnum[global_index]);
+        rd_grid->actnum.at(global_index) = actnum[global_index];
 
     if (corsnum != NULL) {
         // CORSNUM is a one based signed 32 bit field in the file format;
@@ -1326,7 +1325,7 @@ static void set_cell_GRID(rd::GGrid *rd_grid, int coords_size,
     }
 
     global_index = get_global_index__(rd_grid, i, j, k);
-    uint8_t &active = rd_grid->actnum.at(global_index);
+    int &active = rd_grid->actnum.at(global_index);
     rd::EclipseData &ecl_data = rd_grid->eclipse;
 
     // the coords keyword can optionally contain 4,5 or 7 elements:
@@ -1357,13 +1356,13 @@ static void set_cell_GRID(rd::GGrid *rd_grid, int coords_size,
 
         switch (coords_size) {
         case 4: /* all cells active */
-            active = static_cast<uint8_t>(active + active_value);
+            active = active + active_value;
             break;
         case 5: /* only spesific cells active - no lgr */
-            active = static_cast<uint8_t>(active + coords[4] * active_value);
+            active = active + coords[4] * active_value;
             break;
         case 7:
-            active = static_cast<uint8_t>(active + coords[4] * active_value);
+            active = active + coords[4] * active_value;
             if (coords[5] > 0) {
                 if (ecl_data.host_cell.empty())
                     ecl_data.host_cell.assign(rd_grid->size,
@@ -2457,8 +2456,8 @@ static rd::Grid *alloc_regular(size_t nx, size_t ny, size_t nz,
         std::copy_n(kvec, 3, grid->kvec.begin());
 
         for (size_t global_index = 0; global_index < grid->size; global_index++)
-            grid->actnum[global_index] = static_cast<uint8_t>(
-                actnum != NULL ? actnum[global_index] : CELL_ACTIVE);
+            grid->actnum[global_index] =
+                actnum != NULL ? actnum[global_index] : CELL_ACTIVE;
         grid->update_active_index();
     }
 
