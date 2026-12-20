@@ -129,7 +129,7 @@ bool rd_grid_cell_invalid1(const rd_grid_type *rd_grid, size_t global_index);
 
 bool rd_grid_cell_valid1(const rd_grid_type *rd_grid, size_t global_index);
 
-/* lgr related functions */
+/** lgr related functions */
 const rd_grid_type *rd_grid_get_cell_lgr1(const rd_grid_type *grid,
                                           size_t global_index);
 size_t rd_grid_get_num_lgr(const rd_grid_type *main_grid);
