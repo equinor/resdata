@@ -95,6 +95,13 @@ public:
         return RD_GRID_ZCORN_SIZE(this->nx, this->ny, this->nz);
     }
 
+    std::optional<size_t> get_host_cell(size_t global_index) const {
+        if (global_index < this->hostnum.size() &&
+            this->hostnum[global_index] > 0)
+            return static_cast<size_t>(this->hostnum[global_index] - 1);
+        return std::nullopt;
+    }
+
     bool have_coarse_cells() const { return !this->coarse_cells.empty(); }
 
     size_t get_num_coarse_groups() const { return this->coarse_cells.size(); }
@@ -399,6 +406,10 @@ public:
 
     std::unique_ptr<rd::KW> alloc_actnum_kw() const;
 
+    /** The HOSTNUM keyword of an lgr, or nullptr if no cell has a host cell.
+        */
+    std::unique_ptr<rd::KW> alloc_hostnum_kw() const;
+
     bool dual_grid() const {
         return this->dualp_flag != FILEHEAD_SINGLE_POROSITY;
     }
@@ -525,6 +536,10 @@ private:
         may be shorter than cells; cells beyond its end are not part of an
         lgr. The grids are owned by the main grid. */
     std::vector<const rd::Grid *> cell_lgrs;
+    /** The one based global index of the host cell of each lgr cell as in the
+        HOSTNUM keyword, indexed by global index. Values below one, and cells
+        beyond the end of the vector, have no host cell. */
+    std::vector<int> hostnum;
 
     /** Throws std::invalid_argument unless this is the main grid. */
     void assert_main_grid() const;
@@ -539,6 +554,11 @@ private:
     /** Marks the host cell as covered by lgr_grid, which is owned by the main
         grid. Throws std::out_of_range if global_index is not a cell. */
     void set_cell_lgr(size_t global_index, const rd::Grid *lgr_grid);
+
+    /** Sets the host cell of an lgr cell as the one based global index of the
+        host cell in the HOSTNUM keyword. Values below one mean no host cell.
+        Throws std::out_of_range if global_index is not a cell. */
+    void set_hostnum(size_t global_index, int value);
 
     void taint_cells();
     void set_cell_EGRID(size_t i, size_t j, size_t k, double x[4][2],
@@ -610,7 +630,6 @@ private:
     void init_coord_section(size_t i, size_t j, float *coord_float,
                             double *coord_double) const;
     void assert_coord_kw();
-    std::unique_ptr<rd::KW> alloc_hostnum_kw() const;
     std::unique_ptr<rd::KW> alloc_corsnum_kw() const;
     void fwrite_self_nnc(ERT::FortIO &fortio) const;
     void fwrite_EGRID__(ERT::FortIO &fortio, UnitSystem output_unit);
