@@ -3541,53 +3541,30 @@ static void assert_coord_kw(rd::Grid *grid) {
     }
 }
 
-static void init_zcorn_data__(const rd::Grid *grid, float *zcorn_float,
-                              double *zcorn_double) {
-    const size_t nx = grid->nx;
-    const size_t ny = grid->ny;
-    const size_t nz = grid->nz;
+void rd::Grid::init_zcorn_data(float *zcorn) const {
     for (size_t j = 0; j < ny; j++) {
         for (size_t i = 0; i < nx; i++) {
             for (size_t k = 0; k < nz; k++) {
-                const size_t cell_index = grid->get_global_index3(i, j, k);
-                const rd::Cell &cell = grid->cells.at(cell_index);
+                const rd::Cell &cell = cells.at(get_global_index3(i, j, k));
 
                 for (size_t l = 0; l < 2; l++) {
-                    rd::Point p0 = cell.corner_list[4 * l];
-                    rd::Point p1 = cell.corner_list[4 * l + 1];
-                    rd::Point p2 = cell.corner_list[4 * l + 2];
-                    rd::Point p3 = cell.corner_list[4 * l + 3];
-
-                    size_t z1 =
+                    const size_t z1 =
                         k * 8 * nx * ny + j * 4 * nx + 2 * i + l * 4 * nx * ny;
-                    size_t z2 = k * 8 * nx * ny + j * 4 * nx + 2 * i + 1 +
-                                l * 4 * nx * ny;
-                    size_t z3 = k * 8 * nx * ny + j * 4 * nx + 2 * nx + 2 * i +
-                                l * 4 * nx * ny;
-                    size_t z4 = k * 8 * nx * ny + j * 4 * nx + 2 * nx + 2 * i +
-                                1 + l * 4 * nx * ny;
+                    const size_t z2 = z1 + 1;
+                    const size_t z3 = z1 + 2 * nx;
+                    const size_t z4 = z3 + 1;
 
-                    if (zcorn_float) {
-                        zcorn_float[z1] = static_cast<float>(p0.z);
-                        zcorn_float[z2] = static_cast<float>(p1.z);
-                        zcorn_float[z3] = static_cast<float>(p2.z);
-                        zcorn_float[z4] = static_cast<float>(p3.z);
-                    }
-
-                    if (zcorn_double) {
-                        zcorn_double[z1] = p0.z;
-                        zcorn_double[z2] = p1.z;
-                        zcorn_double[z3] = p2.z;
-                        zcorn_double[z4] = p3.z;
-                    }
+                    zcorn[z1] = static_cast<float>(cell.corner_list[4 * l].z);
+                    zcorn[z2] =
+                        static_cast<float>(cell.corner_list[4 * l + 1].z);
+                    zcorn[z3] =
+                        static_cast<float>(cell.corner_list[4 * l + 2].z);
+                    zcorn[z4] =
+                        static_cast<float>(cell.corner_list[4 * l + 3].z);
                 }
             }
         }
     }
-}
-
-void rd::Grid::init_zcorn_data(float *zcorn) const {
-    init_zcorn_data__(this, zcorn, NULL);
 }
 
 std::unique_ptr<rd::KW> rd::Grid::alloc_zcorn_kw() const {
