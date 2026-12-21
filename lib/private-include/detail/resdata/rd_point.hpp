@@ -37,8 +37,6 @@ struct Point {
         z = new_z;
     }
 
-    void copy_values(const Point &src) { set(src.x, src.y, src.z); }
-
     void mapaxes_transform(const double origo[2], const double unit_x[2],
                            const double unit_y[2]) {
         double new_x = origo[0] + x * unit_x[0] + y * unit_y[0];

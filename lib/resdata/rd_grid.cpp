@@ -624,10 +624,9 @@ struct rd::Cell {
         coords_kw->fwrite(fortio);
         {
             std::vector<float> &corners = corners_kw->get_vector<float>();
-            rd::Point point;
 
             for (size_t c = 0; c < 8; c++) {
-                point.copy_values(corner_list[c]);
+                rd::Point point = corner_list[c];
                 if (grid->mapaxes_enabled)
                     point.mapaxes_invtransform(grid->origo, grid->unit_x,
                                                grid->unit_y);
@@ -2470,10 +2469,9 @@ static bool cube_contains(const rd::Cell &cell, const rd::Point *p) {
     containtment of points of cell faces. */
 static bool cell_contains_xyz3(const rd::Grid *rd_grid, size_t i, size_t j,
                                size_t k, double x, double y, double z) {
-    rd::Point p;
+    const rd::Point p{x, y, z};
     const rd::Cell &cell =
         rd_grid->cells.at(rd_grid->get_global_index3(i, j, k));
-    p.set(x, y, z);
     // Chooses the approperiate decomposition method for the cell (0 or 1)
     int method = static_cast<int>((i + j + k) % 2);
 
@@ -2556,8 +2554,7 @@ static std::optional<size_t> get_global_index_from_xyz_around_box(
 std::optional<size_t>
 rd::Grid::get_global_index_from_xyz(double x, double y, double z,
                                     std::optional<size_t> start_index) const {
-    rd::Point p;
-    p.set(x, y, z);
+    const rd::Point p{x, y, z};
 
     if (start_index.has_value()) {
         size_t start = start_index.value();
@@ -3317,9 +3314,6 @@ static bool init_coord_section__(const rd::Grid *grid, size_t i, size_t j,
                         i, j));
 
     {
-        rd::Point top_point;
-        rd::Point bottom_point;
-
         const rd::Cell &bottom_cell = grid->cells.at(*bottom_index);
         const rd::Cell &top_cell = grid->cells.at(*top_index);
 
@@ -3330,8 +3324,8 @@ static bool init_coord_section__(const rd::Grid *grid, size_t i, size_t j,
         size_t coord_offset =
             6 * ((j + j_corner) * (grid->nx + 1) + (i + i_corner));
         {
-            top_point.copy_values(top_cell.corner_list[corner_index]);
-            bottom_point.copy_values(bottom_cell.corner_list[corner_index + 4]);
+            rd::Point top_point = top_cell.corner_list[corner_index];
+            rd::Point bottom_point = bottom_cell.corner_list[corner_index + 4];
 
             if ((top_point.z == bottom_point.z) && (force_set == false)) {
                 return false;
