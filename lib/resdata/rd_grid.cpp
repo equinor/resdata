@@ -1871,8 +1871,7 @@ static rd_grid_ptr alloc_EGRID__(rd::Grid *main_grid, const rd::File *rd_file,
     }
 }
 
-static rd_grid_ptr alloc_EGRID_all_grids(const char *grid_file,
-                                         bool apply_mapaxes) {
+static rd_grid_ptr alloc_EGRID(const char *grid_file, bool apply_mapaxes) {
     FileType file_type;
     file_type = rd_get_file_type(grid_file, NULL, NULL);
     if (file_type != FileType::EGRID)
@@ -1918,10 +1917,6 @@ static rd_grid_ptr alloc_EGRID_all_grids(const char *grid_file,
             throw std::runtime_error(
                 fmt::format("Could not open file {}", grid_file));
     }
-}
-
-static rd_grid_ptr alloc_EGRID(const char *grid_file, bool apply_mapaxes) {
-    return alloc_EGRID_all_grids(grid_file, apply_mapaxes);
 }
 
 static rd_grid_ptr alloc_GRID_data__(rd::Grid *global_grid, size_t num_coords,
