@@ -36,7 +36,8 @@ namespace rd {
     and the LGRs refer back to the main grid through global_grid. */
 class Grid {
 public:
-    Grid() = default;
+    Grid(const Grid *global_grid, UnitSystem unit_system, int dualp_flag,
+         size_t nx, size_t ny, size_t nz, size_t lgr_nr, bool init_valid);
     ~Grid();
     /** Copies would share the cell back references to the original grid. */
     Grid(const Grid &) = delete;
@@ -48,7 +49,7 @@ public:
                                order read from file*/
     std::string name;  /* the name of the file for the main grid
                         - name of the lgr for lgrs. */
-    size_t ny, nz, nx; /* validated non-negative in alloc_empty */
+    size_t ny, nz, nx; /* validated in the constructor */
     size_t size;       /* == nx*ny*nz */
     size_t total_active;
     size_t total_active_fracture;

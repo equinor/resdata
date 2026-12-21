@@ -58,21 +58,24 @@ class GridGenerator:
 
         With the default value @actnum == None all cells will be active,
         """
-        if actnum is None:
-            rd_grid = _grid._alloc_rectangular(
-                dims[0], dims[1], dims[2], dV[0], dV[1], dV[2], None
+        if actnum is not None and len(actnum) != dims[0] * dims[1] * dims[2]:
+            raise ValueError(
+                "ACTNUM size mismatch: len(ACTNUM):%d  Expected:%d"
+                % (len(actnum), dims[0] * dims[1] * dims[2])
             )
-        else:
-            if not len(actnum) == dims[0] * dims[1] * dims[2]:
-                raise ValueError(
-                    "ACTNUM size mismatch: len(ACTNUM):%d  Expected:%d"
-                    % (len(actnum), dims[0] * dims[1] * dims[2])
-                )
+        actnum_list = None if actnum is None else list(actnum)
+        try:
             rd_grid = _grid._alloc_rectangular(
-                dims[0], dims[1], dims[2], dV[0], dV[1], dV[2], list(actnum)
+                dims[0],
+                dims[1],
+                dims[2],
+                dV[0],
+                dV[1],
+                dV[2],
+                actnum_list,
             )
-        if rd_grid is None:
-            raise MemoryError("Failed to allocate regular grid")
+        except (ValueError, MemoryError):
+            raise MemoryError("Failed to allocate regular grid") from None
         return Grid.createPythonObject(rd_grid)
 
     @classmethod
