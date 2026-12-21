@@ -420,14 +420,14 @@ TEST_CASE_METHOD(Tmpdir, "Dual-porosity EGRID with NNC is loaded",
         THEN("The first NNC is matrix and the second is fracture") {
 
             // cell 0 has an NNC
-            const nnc_info_type *info0 = grid->get_cell_nnc_info1(0);
+            const rd::NNCInfo *info0 = grid->get_cell_nnc_info1(0);
             REQUIRE(info0 != nullptr);
-            const nnc_vector_type *self0 = info0->get_self_vector();
+            const rd::NNCVector *self0 = info0->get_self_vector();
             REQUIRE(self0 != nullptr);
             REQUIRE(self0->iget_grid_index(0) == 1);
 
             // Cell 1 has no NNC
-            const nnc_info_type *info1 = grid->get_cell_nnc_info1(1);
+            const rd::NNCInfo *info1 = grid->get_cell_nnc_info1(1);
             REQUIRE(info1 == nullptr);
         }
     }

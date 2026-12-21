@@ -8,7 +8,7 @@
 
 void test_basic() {
     size_t lgr_nr = 100;
-    nnc_vector_type *vector = nnc_vector_alloc(lgr_nr);
+    auto vector = std::make_unique<rd::NNCVector>(lgr_nr);
 
     test_assert_size_t_equal(lgr_nr, vector->get_lgr_nr());
 
@@ -37,36 +37,30 @@ void test_basic() {
         test_assert_size_t_equal(200, grid_index_list[1]);
         test_assert_size_t_equal(300, grid_index_list[2]);
     }
-
-    nnc_vector_free(vector);
 }
 
 void test_copy() {
     size_t lgr_nr = 100;
-    nnc_vector_type *vector1 = nnc_vector_alloc(lgr_nr);
-    nnc_vector_type *vector2 = nnc_vector_alloc(lgr_nr);
-    nnc_vector_type *vector3 = NULL;
+    auto vector1 = std::make_unique<rd::NNCVector>(lgr_nr);
+    auto vector2 = std::make_unique<rd::NNCVector>(lgr_nr);
+    rd::NNCVector *vector3 = nullptr;
 
-    test_assert_true(rd::NNCVector::equal(vector1, vector2));
-    test_assert_false(rd::NNCVector::equal(vector1, vector3));
-    test_assert_false(rd::NNCVector::equal(vector3, vector1));
+    test_assert_true(rd::NNCVector::equal(vector1.get(), vector2.get()));
+    test_assert_false(rd::NNCVector::equal(vector1.get(), vector3));
+    test_assert_false(rd::NNCVector::equal(vector3, vector1.get()));
     test_assert_true(rd::NNCVector::equal(vector3, vector3));
 
     vector1->add_nnc(100, 1);
     vector1->add_nnc(200, 2);
-    test_assert_false(rd::NNCVector::equal(vector1, vector2));
+    test_assert_false(rd::NNCVector::equal(vector1.get(), vector2.get()));
 
     vector2->add_nnc(100, 1);
     vector2->add_nnc(200, 2);
-    test_assert_true(rd::NNCVector::equal(vector1, vector2));
+    test_assert_true(rd::NNCVector::equal(vector1.get(), vector2.get()));
 
     vector1->add_nnc(300, 3);
     vector2->add_nnc(300, 30);
-    test_assert_false(rd::NNCVector::equal(vector1, vector2));
-
-    nnc_vector_free(vector1);
-    nnc_vector_free(vector2);
-    nnc_vector_free(vector3);
+    test_assert_false(rd::NNCVector::equal(vector1.get(), vector2.get()));
 }
 
 int main(int argc, char **argv) {

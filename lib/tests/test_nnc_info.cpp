@@ -4,12 +4,9 @@
 #include <resdata/nnc_vector.hpp>
 
 TEST_CASE("Test NNC info structure", "[unittest]") {
-    using nnc_info_ptr =
-        std::unique_ptr<nnc_info_type, decltype(&nnc_info_free)>;
-
     GIVEN("An nnc_info") {
         size_t lgr_nr = 0;
-        auto nnc_info = nnc_info_ptr(nnc_info_alloc(lgr_nr), &nnc_info_free);
+        auto nnc_info = std::make_unique<rd::NNCInfo>(lgr_nr);
         REQUIRE(nnc_info != nullptr);
 
         THEN("Initially it should be empty") {
@@ -83,7 +80,7 @@ TEST_CASE("Test NNC info structure", "[unittest]") {
 }
 
 TEST_CASE("NNC Vector", "[unittest]") {
-    auto nnc_vec = make_nnc_vector(0);
+    auto nnc_vec = std::make_unique<rd::NNCVector>(0);
     REQUIRE(nnc_vec != nullptr);
     REQUIRE(nnc_vec->get_lgr_nr() == 0);
     REQUIRE(nnc_vec->get_size() == 0);
@@ -115,8 +112,7 @@ TEST_CASE("NNC Vector", "[unittest]") {
     REQUIRE(!rd::NNCVector::equal(nnc_vec.get(), nullptr));
     REQUIRE(!rd::NNCVector::equal(nullptr, nnc_vec.get()));
 
-    auto nnc_vec_diff = nnc_vector_ptr(nnc_vector_alloc(1),
-                                       &nnc_vector_free); // Different lgr_nr
+    auto nnc_vec_diff = std::make_unique<rd::NNCVector>(1); // Different lgr_nr
     nnc_vec_diff->add_nnc(10, 100);
     REQUIRE(!rd::NNCVector::equal(nnc_vec.get(), nnc_vec_diff.get()));
 }
