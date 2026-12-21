@@ -422,9 +422,9 @@ TEST_CASE_METHOD(Tmpdir, "Dual-porosity EGRID with NNC is loaded",
             // cell 0 has an NNC
             nnc_info_type *info0 = grid->get_cell_nnc_info1(0);
             REQUIRE(info0 != nullptr);
-            const nnc_vector_type *self0 = nnc_info_get_self_vector(info0);
+            const nnc_vector_type *self0 = info0->get_self_vector();
             REQUIRE(self0 != nullptr);
-            REQUIRE(nnc_vector_iget_grid_index(self0, 0) == 1);
+            REQUIRE(self0->iget_grid_index(0) == 1);
 
             // Cell 1 has no NNC
             nnc_info_type *info1 = grid->get_cell_nnc_info1(1);
