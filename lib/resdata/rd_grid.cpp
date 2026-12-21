@@ -1129,83 +1129,54 @@ static void taint_cells(rd::Grid *rd_grid) {
     }
 }
 
-static bool alloc_cells(rd::Grid *grid, bool init_valid) {
-    try {
-        grid->cells.resize(grid->size);
-    } catch (const std::bad_alloc &) {
-        return false;
-    }
-
-    for (auto &cell : grid->cells)
-        rd_cell_init(&cell, init_valid);
-
-    return true;
-}
-
-/** will create a new blank grid instance. if the global_grid argument
-    is != NULL the newly created grid instance will copy the mapaxes
-    transformations; and set the global_grid pointer of the new grid
-    instance. apart from that no further lgr-relationsip initialisation
-    is performed. */
-static rd::Grid *alloc_empty(rd::Grid *global_grid, UnitSystem unit_system,
-                             int dualp_flag, size_t nx, size_t ny, size_t nz,
-                             size_t lgr_nr, bool init_valid) {
+/** Creates a blank grid with nx*ny*nz cells. If global_grid is not null
+    the new grid is an LGR: it inherits the mapaxes transformation of
+    global_grid and refers back to it. No further LGR relationship is set
+    up. Throws std::invalid_argument if the grid has more than
+    INT_MAX cells and std::bad_alloc if the cells can not be allocated. */
+rd::Grid::Grid(const rd::Grid *global_grid, UnitSystem unit_system,
+               int dualp_flag, size_t nx, size_t ny, size_t nz, size_t lgr_nr,
+               bool init_valid)
+    : lgr_nr(lgr_nr), ny(ny), nz(nz), nx(nx), total_active(0),
+      total_active_fracture(0), parent_grid(NULL), global_grid(global_grid),
+      coarsening_active(false), dualp_flag(dualp_flag),
+      unit_system(unit_system), eclipse_version(0) {
     // Check for int overflow in a roundabout way
     constexpr size_t max_size = INT_MAX;
     if (nx > max_size || ny > max_size || nz > max_size)
-        return NULL;
+        throw std::invalid_argument("Grid dimensions exceed INT_MAX");
     size_t size = nx * ny;
     if (size > max_size)
-        return NULL;
+        throw std::invalid_argument("Grid size exceeds INT_MAX cells");
     size *= nz;
     if (size > max_size)
-        return NULL;
-
-    rd::Grid *grid = new rd::Grid();
-    grid->total_active = 0;
-    grid->total_active_fracture = 0;
-    grid->nx = nx;
-    grid->ny = ny;
-    grid->nz = nz;
-    grid->size = size;
-    grid->lgr_nr = lgr_nr;
-    grid->global_grid = global_grid;
-    grid->coarsening_active = false;
-
-    grid->dualp_flag = dualp_flag;
-    grid->unit_system = unit_system;
+        throw std::invalid_argument("Grid size exceeds INT_MAX cells");
+    this->size = size;
 
     if (global_grid != NULL) {
         // this is an lgr instance, and we inherit the global grid
-        // transformations from the main grid. The underlying mapaxes
-        // pointer is jest left at NULL for lgr instances.
-        grid->unit_x[0] = global_grid->unit_x[0];
-        grid->unit_x[1] = global_grid->unit_x[1];
-        grid->unit_y[0] = global_grid->unit_y[0];
-        grid->unit_y[1] = global_grid->unit_y[1];
-        grid->origo[0] = global_grid->origo[0];
-        grid->origo[1] = global_grid->origo[1];
-        grid->mapaxes_enabled = global_grid->mapaxes_enabled;
+        // transformations from the main grid.
+        unit_x[0] = global_grid->unit_x[0];
+        unit_x[1] = global_grid->unit_x[1];
+        unit_y[0] = global_grid->unit_y[0];
+        unit_y[1] = global_grid->unit_y[1];
+        origo[0] = global_grid->origo[0];
+        origo[1] = global_grid->origo[1];
+        mapaxes_enabled = global_grid->mapaxes_enabled;
     } else {
-        grid->unit_x[0] = 1;
-        grid->unit_x[1] = 0;
-        grid->unit_y[0] = 0;
-        grid->unit_y[1] = 1;
-        grid->origo[0] = 0;
-        grid->origo[1] = 0;
-        grid->mapaxes_enabled = false;
+        unit_x[0] = 1;
+        unit_x[1] = 0;
+        unit_y[0] = 0;
+        unit_y[1] = 1;
+        origo[0] = 0;
+        origo[1] = 0;
+        mapaxes_enabled = false;
     }
-
-    grid->name = "";
-    grid->parent_grid = NULL;
-    grid->eclipse_version = 0;
 
     // This is the large allocation - which can potentially fail.
-    if (!alloc_cells(grid, init_valid)) {
-        delete grid;
-        grid = NULL;
-    }
-    return grid;
+    cells.resize(size);
+    for (auto &cell : cells)
+        rd_cell_init(&cell, init_valid);
 }
 
 /** i, j and k must already have been validated against the grid dimensions.
@@ -1935,27 +1906,25 @@ alloc_GRDECL_kw__(rd::Grid *global_grid, int dualp_flag, bool apply_mapaxes,
 
     const float *zcorn = zcorn_kw->get_vector<float>().data();
     const float *coord = coord_kw->get_vector<float>().data();
-    auto rd_grid = rd_grid_ptr(alloc_empty(
+    auto rd_grid = std::make_unique<rd::Grid>(
         global_grid, unit_system, dualp_flag, static_cast<size_t>(nx),
-        static_cast<size_t>(ny), static_cast<size_t>(nz), lgr_nr, true));
-    if (rd_grid) {
-        if (mapaxes != NULL)
-            init_mapaxes(rd_grid.get(), apply_mapaxes, mapaxes);
+        static_cast<size_t>(ny), static_cast<size_t>(nz), lgr_nr, true);
+    if (mapaxes != NULL)
+        init_mapaxes(rd_grid.get(), apply_mapaxes, mapaxes);
 
-        if (corsnum != NULL)
-            rd_grid->coarsening_active = true;
-        rd_grid->coord_kw = std::make_unique<rd::KW>(
-            *coord_kw, std::string("COORD"), 0, coord_size);
-        int j;
+    if (corsnum != NULL)
+        rd_grid->coarsening_active = true;
+    rd_grid->coord_kw = std::make_unique<rd::KW>(
+        *coord_kw, std::string("COORD"), 0, coord_size);
+    int j;
 #pragma omp parallel for
-        for (j = 0; j < ny; j++)
-            init_GRDECL_data_jslice(rd_grid.get(), zcorn, coord, actnum,
-                                    corsnum, static_cast<size_t>(j));
+    for (j = 0; j < ny; j++)
+        init_GRDECL_data_jslice(rd_grid.get(), zcorn, coord, actnum, corsnum,
+                                static_cast<size_t>(j));
 
-        init_coarse_cells(rd_grid.get());
-        update_index(rd_grid.get());
-        taint_cells(rd_grid.get());
-    }
+    init_coarse_cells(rd_grid.get());
+    update_index(rd_grid.get());
+    taint_cells(rd_grid.get());
     return rd_grid;
 }
 
@@ -2255,19 +2224,17 @@ static rd_grid_ptr alloc_GRID_data__(rd::Grid *global_grid, size_t num_coords,
     if (dualp_flag != FILEHEAD_SINGLE_POROSITY)
         nz = nz / 2;
 
-    auto grid = rd_grid_ptr(alloc_empty(global_grid, unit_system, dualp_flag,
-                                        nx, ny, nz, grid_nr, false));
-    if (grid) {
-        if (mapaxes != NULL)
-            init_mapaxes(grid.get(), apply_mapaxes, mapaxes);
+    auto grid = std::make_unique<rd::Grid>(global_grid, unit_system, dualp_flag,
+                                           nx, ny, nz, grid_nr, false);
+    if (mapaxes != NULL)
+        init_mapaxes(grid.get(), apply_mapaxes, mapaxes);
 
-        for (size_t i = 0; i < num_coords; i++)
-            set_cell_GRID(grid.get(), coords_size, coords[i], corners[i]);
+    for (size_t i = 0; i < num_coords; i++)
+        set_cell_GRID(grid.get(), coords_size, coords[i], corners[i]);
 
-        init_coarse_cells(grid.get());
-        update_index(grid.get());
-        taint_cells(grid.get());
-    }
+    init_coarse_cells(grid.get());
+    update_index(grid.get());
+    taint_cells(grid.get());
     return grid;
 }
 
@@ -2496,34 +2463,30 @@ static rd::Grid *alloc_regular(size_t nx, size_t ny, size_t nz,
                                const double *ivec, const double *jvec,
                                const double *kvec, const int *actnum) {
     UnitSystem unit_system = UnitSystem::METRIC;
-    auto grid = rd_grid_ptr(alloc_empty(
-        NULL, unit_system, FILEHEAD_SINGLE_POROSITY, nx, ny, nz, 0, true));
-    if (grid) {
-        const double grid_offset[3] = {0, 0, 0};
+    auto grid = std::make_unique<rd::Grid>(
+        nullptr, unit_system, FILEHEAD_SINGLE_POROSITY, nx, ny, nz, 0, true);
+    const double grid_offset[3] = {0, 0, 0};
 
-        for (size_t k = 0; k < grid->nz; k++) {
-            for (size_t j = 0; j < grid->ny; j++) {
-                for (size_t i = 0; i < grid->nx; i++) {
-                    size_t global_index =
-                        get_global_index__(grid.get(), i, j, k);
-                    const double di = static_cast<double>(i);
-                    const double dj = static_cast<double>(j);
-                    const double dk = static_cast<double>(k);
-                    double offset[3] = {grid_offset[0] + di * ivec[0] +
-                                            dj * jvec[0] + dk * kvec[0],
-                                        grid_offset[1] + di * ivec[1] +
-                                            dj * jvec[1] + dk * kvec[1],
-                                        grid_offset[2] + di * ivec[2] +
-                                            dj * jvec[2] + dk * kvec[2]};
+    for (size_t k = 0; k < grid->nz; k++) {
+        for (size_t j = 0; j < grid->ny; j++) {
+            for (size_t i = 0; i < grid->nx; i++) {
+                size_t global_index = get_global_index__(grid.get(), i, j, k);
+                const double di = static_cast<double>(i);
+                const double dj = static_cast<double>(j);
+                const double dk = static_cast<double>(k);
+                double offset[3] = {
+                    grid_offset[0] + di * ivec[0] + dj * jvec[0] + dk * kvec[0],
+                    grid_offset[1] + di * ivec[1] + dj * jvec[1] + dk * kvec[1],
+                    grid_offset[2] + di * ivec[2] + dj * jvec[2] +
+                        dk * kvec[2]};
 
-                    rd_cell_type &cell = grid->cells.at(global_index);
-                    rd_cell_init_regular(cell, offset, global_index, ivec, jvec,
-                                         kvec, actnum);
-                }
+                rd_cell_type &cell = grid->cells.at(global_index);
+                rd_cell_init_regular(cell, offset, global_index, ivec, jvec,
+                                     kvec, actnum);
             }
         }
-        update_index(grid.get());
     }
+    update_index(grid.get());
 
     return grid.release();
 }
