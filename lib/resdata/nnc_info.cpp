@@ -1,122 +1,55 @@
-#include <cstdlib>
-#include <cstdio>
-
-#include <memory>
-#include <optional>
-#include <stdexcept>
-#include <string>
-#include <utility>
-#include <vector>
 #include <algorithm>
+#include <cstddef>
+#include <optional>
+#include <utility>
 
 #include <resdata/nnc_info.hpp>
-#include <resdata/nnc_vector.hpp>
 
-struct nnc_info_struct {
-    std::vector<nnc_vector_ptr> lgr_list; /*List of nnc_vectors for LGRs*/
-    std::vector<std::optional<size_t>>
-        lgr_index_map; /* A vector that maps LGR-nr to index into the LGR_list.*/
-    size_t lgr_nr; /* The lgr_nr of the cell holding this nnc_info structure. */
-};
-
-static void nnc_info_add_vector(nnc_info_type *nnc_info,
-                                nnc_vector_ptr &&nnc_vector) {
-    size_t lgr_index = nnc_vector_get_lgr_nr(nnc_vector.get());
-    nnc_info->lgr_list.push_back(std::move(nnc_vector));
-    if (lgr_index >= nnc_info->lgr_index_map.size())
-        nnc_info->lgr_index_map.resize(lgr_index + 1, std::nullopt);
-    nnc_info->lgr_index_map.at(lgr_index) = nnc_info->lgr_list.size() - 1;
+void rd::NNCInfo::add_vector(nnc_vector_ptr &&nnc_vector) {
+    size_t lgr_index = nnc_vector->get_lgr_nr();
+    this->lgr_list.push_back(std::move(nnc_vector));
+    if (lgr_index >= this->lgr_index_map.size())
+        this->lgr_index_map.resize(lgr_index + 1, std::nullopt);
+    this->lgr_index_map.at(lgr_index) = this->lgr_list.size() - 1;
 }
 
-nnc_info_type *nnc_info_alloc(size_t lgr_nr) {
-    auto nnc_info = std::make_unique<nnc_info_type>();
-    nnc_info->lgr_nr = lgr_nr;
-    return nnc_info.release();
+rd::NNCVector *rd::NNCInfo::get_vector(size_t lgr_nr) const {
+    if (lgr_nr >= this->lgr_index_map.size())
+        return nullptr;
+
+    const auto &lgr_index = this->lgr_index_map[lgr_nr];
+    if (!lgr_index)
+        return nullptr;
+    return this->lgr_list[lgr_index.value()].get();
 }
 
-bool nnc_info_equal(const nnc_info_type *nnc_info1,
-                    const nnc_info_type *nnc_info2) {
+void rd::NNCInfo::add_nnc(size_t lgr_nr, size_t global_cell_number,
+                          size_t nnc_index) {
+    if (!this->get_vector(lgr_nr))
+        this->add_vector(make_nnc_vector(lgr_nr));
+    this->get_vector(lgr_nr)->add_nnc(global_cell_number, nnc_index);
+}
+
+bool rd::NNCInfo::equal(const NNCInfo *nnc_info1, const NNCInfo *nnc_info2) {
     if (nnc_info1 == nnc_info2)
         return true;
 
-    if ((nnc_info1 == NULL) || (nnc_info2 == NULL))
+    if (nnc_info1 == nullptr || nnc_info2 == nullptr)
         return false;
 
-    {
-        if (nnc_info1->lgr_nr != nnc_info2->lgr_nr)
+    if (nnc_info1->lgr_nr != nnc_info2->lgr_nr)
+        return false;
+
+    if (nnc_info1->lgr_index_map.empty() || nnc_info2->lgr_index_map.empty())
+        return nnc_info1->lgr_index_map.size() ==
+               nnc_info2->lgr_index_map.size();
+
+    size_t max_lgr_nr = std::max(nnc_info1->lgr_index_map.size(),
+                                 nnc_info2->lgr_index_map.size());
+    for (size_t lgr_nr = 0; lgr_nr < max_lgr_nr; lgr_nr++) {
+        if (!NNCVector::equal(nnc_info1->get_vector(lgr_nr),
+                              nnc_info2->get_vector(lgr_nr)))
             return false;
-
-        if ((nnc_info1->lgr_index_map.size() > 0) &&
-            (nnc_info2->lgr_index_map.size() > 0)) {
-            size_t max_lgr_nr = std::max(nnc_info1->lgr_index_map.size(),
-                                         nnc_info2->lgr_index_map.size());
-            size_t lgr_nr = 0;
-
-            while (true) {
-                const nnc_vector_type *vector1 =
-                    nnc_info_get_vector(nnc_info1, lgr_nr);
-                const nnc_vector_type *vector2 =
-                    nnc_info_get_vector(nnc_info2, lgr_nr);
-
-                if (!nnc_vector_equal(vector1, vector2))
-                    return false;
-
-                lgr_nr++;
-                if (lgr_nr >= max_lgr_nr)
-                    return true;
-            }
-        } else {
-            if (nnc_info1->lgr_index_map.size() ==
-                nnc_info2->lgr_index_map.size())
-                return true;
-            else
-                return false;
-        }
     }
-}
-
-void nnc_info_free(nnc_info_type *nnc_info) { delete nnc_info; }
-
-nnc_vector_type *nnc_info_get_vector(const nnc_info_type *nnc_info,
-                                     size_t lgr_nr) {
-    if (lgr_nr >= nnc_info->lgr_index_map.size())
-        return NULL;
-
-    const auto &lgr_index = nnc_info->lgr_index_map[lgr_nr];
-    if (!lgr_index)
-        return NULL;
-    return nnc_info->lgr_list[lgr_index.value()].get();
-}
-
-nnc_vector_type *nnc_info_iget_vector(const nnc_info_type *nnc_info,
-                                      size_t lgr_index) {
-    return nnc_info->lgr_list.at(lgr_index).get();
-}
-
-nnc_vector_type *nnc_info_get_self_vector(const nnc_info_type *nnc_info) {
-    return nnc_info_get_vector(nnc_info, nnc_info->lgr_nr);
-}
-
-static void nnc_info_assert_vector(nnc_info_type *nnc_info, size_t lgr_nr) {
-    nnc_vector_type *nnc_vector = nnc_info_get_vector(nnc_info, lgr_nr);
-    if (!nnc_vector) {
-        nnc_info_add_vector(nnc_info, make_nnc_vector(lgr_nr));
-    }
-}
-
-void nnc_info_add_nnc(nnc_info_type *nnc_info, size_t lgr_nr,
-                      size_t global_cell_number, size_t nnc_index) {
-    nnc_info_assert_vector(nnc_info, lgr_nr);
-    {
-        nnc_vector_type *nnc_vector = nnc_info_get_vector(nnc_info, lgr_nr);
-        nnc_vector_add_nnc(nnc_vector, global_cell_number, nnc_index);
-    }
-}
-
-size_t nnc_info_get_lgr_nr(const nnc_info_type *nnc_info) {
-    return nnc_info->lgr_nr;
-}
-
-size_t nnc_info_get_size(const nnc_info_type *nnc_info) {
-    return nnc_info->lgr_list.size();
+    return true;
 }
