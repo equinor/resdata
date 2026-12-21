@@ -74,14 +74,15 @@ public:
     /** The one based global index of the host cell of each lgr cell as in the
         HOSTNUM keyword, indexed by global index. Values below one, and cells
         beyond the end of the vector, have no host cell. */
-    /** The one based global index of the host cell of each lgr cell as in the
-        HOSTNUM keyword, indexed by global index. Values below one, and cells
-        beyond the end of the vector, have no host cell. */
     std::vector<int> hostnum;
     /** The one based coarse group number of each cell as in the CORSNUM
         keyword, indexed by global index. Values below one, and cells beyond
         the end of the vector, are not part of a coarse group. */
     std::vector<int> corsnum;
+    /** The non-neighbour connections of each cell, indexed by global index.
+        The vector may be shorter than cells; cells beyond its end have no
+        non-neighbour connections. */
+    std::vector<std::unique_ptr<rd::NNCInfo>> cell_nnc_infos;
 
     std::optional<std::string>
         parent_name; /* the name of the parent for a nested lgr
