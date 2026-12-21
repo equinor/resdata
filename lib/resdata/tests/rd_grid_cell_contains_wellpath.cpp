@@ -57,8 +57,7 @@ void test_well_point(rd::Grid *grid, const point_type *expected) {
     const size_t expected_g =
         grid->get_global_index3(expected->i, expected->j, expected->k);
     if (g != expected_g) {
-        size_t i, j, k;
-        grid->get_ijk1(g, &i, &j, &k);
+        const auto [i, j, k] = grid->get_ijk1(g);
         bool g_contains_xyz = grid->cell_contains_xyz1(
             expected->g, expected->x, expected->y, expected->z);
         fprintf(stderr,

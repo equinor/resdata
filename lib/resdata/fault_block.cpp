@@ -41,9 +41,7 @@ void FaultBlock::assert_center() {
 
         for (const auto &[i, j] : index_list) {
             size_t g = grid->get_global_index3(i, j, k);
-            double x, y, z;
-
-            grid->get_xyz1(g, &x, &y, &z);
+            const auto [x, y, z] = grid->get_xyz1(g);
             new_xc += x;
             new_yc += y;
         }
@@ -71,7 +69,7 @@ FaultBlockCell FaultBlock::export_cell(size_t index) const {
     cell.j = j;
     cell.k = k;
 
-    grid->get_xyz3(cell.i, cell.j, cell.k, &cell.x, &cell.y, &cell.z);
+    std::tie(cell.x, cell.y, cell.z) = grid->get_xyz3(cell.i, cell.j, cell.k);
     return cell;
 }
 
@@ -101,9 +99,7 @@ std::vector<std::tuple<double, double, size_t>> FaultBlock::trace_edge() const {
     edge.reserve(corner_list.size());
     for (std::size_t idx = 0; idx < corner_list.size(); idx++) {
         const auto &p = corner_list[idx];
-        double x, y, z;
-
-        grid->get_corner_xyz(p.i, p.j, k, &x, &y, &z);
+        const auto [x, y, z] = grid->get_corner_xyz(p.i, p.j, k);
         edge.emplace_back(x, y, cell_list.at(idx));
     }
     return edge;
@@ -114,11 +110,8 @@ bool FaultBlock::neighbour_xpolyline(
     const geo_polygon_collection_type *polylines) const {
     size_t g1 = grid->get_global_index3(i1, j1, k);
     size_t g2 = grid->get_global_index3(i2, j2, k);
-    double x1, y1, z1;
-    double x2, y2, z2;
-
-    grid->get_xyz1(g1, &x1, &y1, &z1);
-    grid->get_xyz1(g2, &x2, &y2, &z2);
+    const auto [x1, y1, z1] = grid->get_xyz1(g1);
+    const auto [x2, y2, z2] = grid->get_xyz1(g2);
 
     for (size_t i = 0; i < geo_polygon_collection_size(polylines); i++) {
         std::shared_ptr<rd::Polygon> polyline =
