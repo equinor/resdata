@@ -20,7 +20,7 @@ int main(int argc, char **argv) {
         rd::filename(path_case, FileType::INIT, false, 0).string();
 
     std::unique_ptr<rd::File> init = rd::File::open(init_file);
-    rd_grid_ptr grid = read_grid(grid_file);
+    rd_grid_ptr grid = rd::Grid::read(grid_file);
     const rd::KW *poro_kw = init->get_kw("PORO", 0);
     const rd::KW *porv_kw = init->get_kw("PORV", 0);
     rd::KW *multpv = NULL;

@@ -23,7 +23,8 @@ static bool contains(const std::vector<size_t> &vec, int value) {
 }
 
 void test_scan(const char *grid_filename) {
-    rd::Grid *rd_grid = rd_grid_alloc(grid_filename);
+    auto rd_grid_ptr = rd::Grid::read(grid_filename);
+    rd::Grid *rd_grid = rd_grid_ptr.get();
     std::unique_ptr<rd::File> grid_file = rd::File::open(grid_filename);
 
     for (size_t block_nr = 0; block_nr < grid_file->num_named_kw(NNCHEAD_KW);

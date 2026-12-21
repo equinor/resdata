@@ -72,7 +72,7 @@ TEST_CASE_METHOD(Tmpdir, "Load EGRID with a single LGR", "[unittest]") {
                                    UnitSystem::METRIC);
                 REQUIRE(fs::exists(grid_filename));
 
-                auto reloaded = read_grid(grid_filename);
+                auto reloaded = rd::Grid::read(grid_filename);
                 REQUIRE(reloaded != nullptr);
                 REQUIRE(reloaded->get_num_lgr() == 1);
                 REQUIRE(reloaded->has_lgr("LGR1"));
@@ -115,7 +115,7 @@ TEST_CASE_METHOD(Tmpdir, "A negative lgr_nr in the file is rejected",
                                     /*lgr_grid_nr=*/1, /*nnc_lgr_nr=*/-1);
 
         THEN("Loading the grid throws") {
-            REQUIRE_THROWS_AS(read_grid(filename), std::invalid_argument);
+            REQUIRE_THROWS_AS(rd::Grid::read(filename), std::invalid_argument);
         }
     }
 
@@ -126,7 +126,7 @@ TEST_CASE_METHOD(Tmpdir, "A negative lgr_nr in the file is rejected",
                                     /*lgr_grid_nr=*/-1);
 
         THEN("Loading the grid throws") {
-            REQUIRE_THROWS_AS(read_grid(filename), std::invalid_argument);
+            REQUIRE_THROWS_AS(rd::Grid::read(filename), std::invalid_argument);
         }
     }
 }
@@ -570,7 +570,7 @@ TEST_CASE_METHOD(Tmpdir, "Fetching lgr by name and index") {
     GIVEN("An EGRID without any LGR_PARENT at all") {
         auto filename = dirname / "EGRID_PARENT_MISSING.EGRID";
         write_egrid_with_single_lgr_no_parent_kw(filename, "LGR1");
-        auto grid = read_grid(filename);
+        auto grid = rd::Grid::read(filename);
         REQUIRE(grid != nullptr);
         REQUIRE(grid->has_lgr("LGR1"));
 

@@ -463,6 +463,17 @@ public:
                       bool active_only) const;
 
     float output_scaling(UnitSystem output_unit) const;
+
+    /** Loads a grid from a GRID or EGRID file (formatted or unformatted).
+        Throws std::invalid_argument if the file is of any other type. */
+    static rd_grid_ptr read(const std::filesystem::path &filename,
+                            bool apply_mapaxes = true);
+
+    /** Loads the grid corresponding to case_input, which is either a
+        GRID/EGRID file or a case name from which such a file is found.
+        Returns nullptr if no GRID/EGRID file can be found. */
+    static rd_grid_ptr load_case(const std::string &case_input,
+                                 bool apply_mapaxes = true);
 };
 } // namespace rd
 
@@ -471,8 +482,6 @@ rd::Grid *rd_grid_alloc_GRDECL_kw(size_t nx, size_t ny, size_t nz,
                                   const rd::KW *coord_kw,
                                   const rd::KW *actnum_kw,
                                   const rd::KW *mapaxes_kw);
-rd::Grid *rd_grid_alloc(const char *);
-rd::Grid *rd_grid_load_case(const char *case_input, bool apply_mapaxes = true);
 rd::Grid *rd_grid_alloc_rectangular(size_t nx, size_t ny, size_t nz, double dx,
                                     double dy, double dz, const int *actnum);
 
@@ -480,4 +489,3 @@ rd::Grid *rd_grid_alloc_rectangular(size_t nx, size_t ny, size_t nz, double dx,
 
 rd_grid_ptr make_rectangular_grid(size_t nx, size_t ny, size_t nz, double dx,
                                   double dy, double dz, const int *actnum);
-rd_grid_ptr read_grid(const std::filesystem::path &filename);

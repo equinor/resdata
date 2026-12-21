@@ -66,7 +66,7 @@ int main(int argc, char **argv) {
             grid_file = argv[1];
 
         {
-            rd_grid_ptr rd_grid = read_grid(grid_file);
+            rd_grid_ptr rd_grid = rd::Grid::read(grid_file);
             if (argc == 1)
                 test_assert_true(rd_grid->get_unit_system() ==
                                  UnitSystem::METRIC);

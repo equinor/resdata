@@ -19,7 +19,7 @@ int main(int argc, char **argv) {
     std::string rst_file =
         rd::filename(case_path, FileType::RESTART, false, 0).string();
 
-    rd_grid_ptr rd_grid = read_grid(grid_file);
+    rd_grid_ptr rd_grid = rd::Grid::read(grid_file);
     std::unique_ptr<rd::File> RST_file = rd::File::open(rst_file);
     std::unique_ptr<rd::File> INIT_file = rd::File::open(init_file);
     std::unique_ptr<rd::File> GRID_file = rd::File::open(grid_file);

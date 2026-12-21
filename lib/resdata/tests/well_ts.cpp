@@ -16,7 +16,7 @@
 int main(int argc, char **argv) {
     const char *case_path = argv[1];
     const std::string grid_file = std::string(case_path) + ".EGRID";
-    rd_grid_ptr grid = read_grid(grid_file.c_str());
+    rd_grid_ptr grid = rd::Grid::read(grid_file.c_str());
     auto file_list =
         rd_select_filelist(NULL, case_path, FileType::RESTART, false);
 
