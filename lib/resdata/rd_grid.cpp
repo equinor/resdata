@@ -2150,21 +2150,22 @@ static rd_grid_ptr alloc_GRID(const char *grid_file, bool apply_mapaxes) {
     return main_grid;
 }
 
-/** This function will allocate a new regular grid with dimensions nx x
-    ny x nz. The cells in the grid are spanned by the the three unit
-    vectors ivec, jvec and kvec.
+/** Allocates a new regular grid with dimensions nx x ny x nz where the cells
+    are spanned by (dx,0,0), (0,dy,0) and (0,0,dz).
 
     The actnum argument should be a pointer to an integer array of
     length nx*ny*nz where actnum[i + j*nx + k*nx*ny] == 1 for active
-    cells and 0 for inactive cells. The actnum array can be NULL, in
+    cells and 0 for inactive cells. The actnum array can be nullptr, in
     which case all cells will be active. */
-static rd::Grid *alloc_regular(size_t nx, size_t ny, size_t nz,
-                               const double *ivec, const double *jvec,
-                               const double *kvec, const int *actnum) {
-    UnitSystem unit_system = UnitSystem::METRIC;
-    auto grid = std::make_unique<rd::Grid>(
-        nullptr, unit_system, FILEHEAD_SINGLE_POROSITY, nx, ny, nz, 0, true);
-    const double grid_offset[3] = {0, 0, 0};
+rd_grid_ptr rd::Grid::make_rectangular(size_t nx, size_t ny, size_t nz,
+                                       double dx, double dy, double dz,
+                                       const int *actnum) {
+    const double ivec[3] = {dx, 0, 0};
+    const double jvec[3] = {0, dy, 0};
+    const double kvec[3] = {0, 0, dz};
+    auto grid = std::make_unique<rd::Grid>(nullptr, UnitSystem::METRIC,
+                                           FILEHEAD_SINGLE_POROSITY, nx, ny, nz,
+                                           0, true);
 
     for (size_t k = 0; k < grid->nz; k++) {
         for (size_t j = 0; j < grid->ny; j++) {
@@ -2173,11 +2174,9 @@ static rd::Grid *alloc_regular(size_t nx, size_t ny, size_t nz,
                 const double di = static_cast<double>(i);
                 const double dj = static_cast<double>(j);
                 const double dk = static_cast<double>(k);
-                double offset[3] = {
-                    grid_offset[0] + di * ivec[0] + dj * jvec[0] + dk * kvec[0],
-                    grid_offset[1] + di * ivec[1] + dj * jvec[1] + dk * kvec[1],
-                    grid_offset[2] + di * ivec[2] + dj * jvec[2] +
-                        dk * kvec[2]};
+                double offset[3] = {di * ivec[0] + dj * jvec[0] + dk * kvec[0],
+                                    di * ivec[1] + dj * jvec[1] + dk * kvec[1],
+                                    di * ivec[2] + dj * jvec[2] + dk * kvec[2]};
 
                 grid->cells.at(global_index) =
                     rd::Cell(offset, global_index, ivec, jvec, kvec, actnum);
@@ -2186,17 +2185,7 @@ static rd::Grid *alloc_regular(size_t nx, size_t ny, size_t nz,
     }
     update_index(grid.get());
 
-    return grid.release();
-}
-
-rd_grid_ptr rd::Grid::make_rectangular(size_t nx, size_t ny, size_t nz,
-                                       double dx, double dy, double dz,
-                                       const int *actnum) {
-    const double ivec[3] = {dx, 0, 0};
-    const double jvec[3] = {0, dy, 0};
-    const double kvec[3] = {0, 0, dz};
-
-    return rd_grid_ptr(alloc_regular(nx, ny, nz, ivec, jvec, kvec, actnum));
+    return grid;
 }
 
 /** Will load the grid corresponding to the input @input_case;
