@@ -3403,8 +3403,7 @@ static void fwrite_main_EGRID_header(const rd::Grid *grid, ERT::FortIO &fortio,
         filehead_data[FILEHEAD_DUALP_INDEX] = grid->dualp_flag;
         filehead_data[FILEHEAD_ORGFORMAT_INDEX] = FILEHEAD_ORGTYPE_CORNERPOINT;
 
-        rd::KW filehead_kw{FILEHEAD_KW, std::move(filehead_data)};
-        filehead_kw.fwrite(fortio);
+        rd::KW{FILEHEAD_KW, std::move(filehead_data)}.fwrite(fortio);
     }
 
     fwrite_mapunits(fortio, output_unit);
@@ -3768,16 +3767,16 @@ static void fwrite_self_nnc(const rd::Grid *grid, ERT::FortIO &fortio) {
         throw std::overflow_error("fwrite_self_nnc: NNC count exceeds INT_MAX");
     int num_nnc = static_cast<int>(g1.size());
 
-    rd::KW nnc1_kw{NNC1_KW, std::move(g1)};
-    rd::KW nnc2_kw{NNC2_KW, std::move(g2)};
-    std::vector<int> nnchead_data(NNCHEAD_SIZE, 0);
-    nnchead_data[NNCHEAD_NUMNNC_INDEX] = num_nnc;
-    nnchead_data[NNCHEAD_LGR_INDEX] = checked_int(grid->lgr_nr, "LGR number");
+    {
+        std::vector<int> nnchead_data(NNCHEAD_SIZE, 0);
+        nnchead_data[NNCHEAD_NUMNNC_INDEX] = num_nnc;
+        nnchead_data[NNCHEAD_LGR_INDEX] =
+            checked_int(grid->lgr_nr, "LGR number");
 
-    rd::KW nnchead_kw{NNCHEAD_KW, std::move(nnchead_data)};
-    nnchead_kw.fwrite(fortio);
-    nnc1_kw.fwrite(fortio);
-    nnc2_kw.fwrite(fortio);
+        rd::KW{NNCHEAD_KW, std::move(nnchead_data)}.fwrite(fortio);
+    }
+    rd::KW{NNC1_KW, std::move(g1)}.fwrite(fortio);
+    rd::KW{NNC2_KW, std::move(g2)}.fwrite(fortio);
 }
 
 static void fwrite_EGRID__(rd::Grid *grid, ERT::FortIO &fortio,
@@ -3806,43 +3805,29 @@ static void fwrite_EGRID__(rd::Grid *grid, ERT::FortIO &fortio,
     alloc_gridhead_kw(grid->nx, grid->ny, grid->nz, grid->lgr_nr)
         ->fwrite(fortio);
     // Writing main grid data
+    assert_coord_kw(grid);
     {
-        assert_coord_kw(grid);
-        {
-            rd::KW coord_kw{*grid->coord_kw.get()};
-            auto zcorn_kw = grid->alloc_zcorn_kw();
+        rd::KW coord_kw{*grid->coord_kw.get()};
+        auto zcorn_kw = grid->alloc_zcorn_kw();
 
-            if (output_unit != grid->unit_system) {
-                double scale_factor = grid->output_scaling(output_unit);
-                coord_kw.scale<float>(static_cast<float>(scale_factor));
-                zcorn_kw->scale<float>(static_cast<float>(scale_factor));
-            }
-            coord_kw.fwrite(fortio);
-            zcorn_kw->fwrite(fortio);
+        if (output_unit != grid->unit_system) {
+            double scale_factor = grid->output_scaling(output_unit);
+            coord_kw.scale<float>(static_cast<float>(scale_factor));
+            zcorn_kw->scale<float>(static_cast<float>(scale_factor));
         }
-        {
-            auto actnum_kw = grid->alloc_actnum_kw();
-            actnum_kw->fwrite(fortio);
-        }
-        if (is_lgr) {
-            auto hostnum_kw = alloc_hostnum_kw(grid);
-            hostnum_kw->fwrite(fortio);
-        }
-        if (grid->coarsening_active) {
-            auto corsnum_kw = alloc_corsnum_kw(grid);
-            corsnum_kw->fwrite(fortio);
-        }
-
-        {
-            rd::KW endgrid_kw{ENDGRID_KW, 0, RD_INT};
-            endgrid_kw.fwrite(fortio);
-        }
+        coord_kw.fwrite(fortio);
+        zcorn_kw->fwrite(fortio);
     }
+    grid->alloc_actnum_kw()->fwrite(fortio);
+    if (is_lgr)
+        alloc_hostnum_kw(grid)->fwrite(fortio);
+    if (grid->coarsening_active)
+        alloc_corsnum_kw(grid)->fwrite(fortio);
 
-    if (is_lgr) {
-        rd::KW endlgr_kw{ENDLGR_KW, 0, RD_INT};
-        endlgr_kw.fwrite(fortio);
-    }
+    rd::KW{ENDGRID_KW, 0, RD_INT}.fwrite(fortio);
+
+    if (is_lgr)
+        rd::KW{ENDLGR_KW, 0, RD_INT}.fwrite(fortio);
     fwrite_self_nnc(grid, fortio);
 }
 
