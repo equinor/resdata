@@ -433,16 +433,6 @@ explicitly if it matters for the case at hand.
 #define MATRIX_INDEX 0
 #define FRACTURE_INDEX 1
 
-#define CELL_FLAG_VALID                                                        \
-    1 /* In the case of GRID files not necessarily all cells geometry values set - in that case this will be left as false. */
-#define CELL_FLAG_CENTER                                                       \
-    2 /* Has the center value been calculated. This is by default not done to speed up loading. */
-#define CELL_FLAG_TAINTED                                                      \
-    4 /* Keep invalid cells out of real-world calculations with some heuristics.*/
-
-#define GET_CELL_FLAG(cell, flag)                                              \
-    (((cell->cell_flags & (flag)) == 0) ? false : true)
-#define SET_CELL_FLAG(cell, flag) ((cell->cell_flags |= (flag)))
 #define METER_TO_FEET_SCALE_FACTOR 3.28084
 #define METER_TO_CM_SCALE_FACTOR 100.0
 
@@ -498,21 +488,24 @@ static void set_at(std::vector<T> &values, size_t index, T value) {
 }
 
 struct rd::Cell {
-    rd::Point center{};
     rd::Point corner_list[8]{};
 
     int active;
     std::optional<size_t> active_index
         [2]; /* [0]: The active matrix index; [1]: the active fracture index.
                 nullopt when the cell is not active. */
-    int cell_flags;
+    /** In the case of GRID files not necessarily all cells geometry values
+        set - in that case this will be left as false. */
+    bool valid;
+    /** Keep invalid cells out of real-world calculations with some
+        heuristics. */
+    bool tainted = false;
 
     /** Observe that when allocating based on a grid file not all cells are
         necessarily accessed beyond this constructor. In general not all cells
         will have a coords/corners section in the grid file. */
     explicit Cell(bool init_valid)
-        : active(CELL_NOT_ACTIVE),
-          cell_flags(init_valid ? CELL_FLAG_VALID : 0) {}
+        : active(CELL_NOT_ACTIVE), valid(init_valid) {}
 
     /** A valid regular cell with its lowest corner at offset, spanned by
         ivec, jvec and kvec.
@@ -581,9 +574,8 @@ struct rd::Cell {
                 : -1L,
             active);
 
-        assert_center();
         fprintf(stream, "Center   : ");
-        center.dump_ascii(stream, offset);
+        get_center().dump_ascii(stream, offset);
         fprintf(stream, "\n");
 
         for (int l = 0; l < 8; l++) {
@@ -716,14 +708,14 @@ struct rd::Cell {
     void taint_cell() {
         for (auto &p : corner_list) {
             if ((p.x == 0) && (p.y == 0)) {
-                SET_CELL_FLAG(this, CELL_FLAG_TAINTED);
+                tainted = true;
                 break;
             }
         }
 
         // Second heuristic to invalidate cells.
         if (active == CELL_NOT_ACTIVE) {
-            if (!GET_CELL_FLAG(this, CELL_FLAG_TAINTED)) {
+            if (!tainted) {
                 const rd::Point p0 = corner_list[0];
                 int cell_index = 1;
                 while (true) {
@@ -736,7 +728,7 @@ struct rd::Cell {
                         if (cell_index == 8) {
                             // They have all been at the same height up until now;
                             // the cell is marked as invalid.
-                            SET_CELL_FLAG(this, CELL_FLAG_TAINTED);
+                            tainted = true;
                             break;
                         }
                     }
@@ -757,18 +749,12 @@ struct rd::Cell {
         return twist_count;
     }
 
-    void set_center() {
-        center.set(0, 0, 0);
-        for (auto &c : corner_list)
+    rd::Point get_center() const {
+        rd::Point center{0, 0, 0};
+        for (const auto &c : corner_list)
             center += c;
         center *= 1.0 / 8.0;
-
-        SET_CELL_FLAG(this, CELL_FLAG_CENTER);
-    }
-
-    void assert_center() {
-        if (!GET_CELL_FLAG(this, CELL_FLAG_CENTER))
-            set_center();
+        return center;
     }
 
     double get_volume() const {
@@ -1011,7 +997,7 @@ void rd::Grid::set_cell_GRID(int coords_size, const int *coords,
             }
         }
     }
-    SET_CELL_FLAG((&cell), CELL_FLAG_VALID);
+    cell.valid = true;
 }
 
 /** lgr_nr is stored as a signed 32 bit integer in the file format, but is used
@@ -2476,7 +2462,7 @@ bool rd::Grid::cell_contains_xyz3(size_t i, size_t j, size_t k, double x,
     // Chooses the approperiate decomposition method for the cell (0 or 1)
     int method = static_cast<int>((i + j + k) % 2);
 
-    if (GET_CELL_FLAG((&cell), CELL_FLAG_TAINTED))
+    if (cell.tainted)
         return false;
 
     // Pruning
@@ -2668,13 +2654,11 @@ void rd::Grid::get_distance(size_t global_index1, size_t global_index2,
     rd::Cell &cell1 = this->cells.at(global_index1);
     rd::Cell &cell2 = this->cells.at(global_index2);
 
-    cell1.assert_center();
-    cell2.assert_center();
-    {
-        *dx = cell1.center.x - cell2.center.x;
-        *dy = cell1.center.y - cell2.center.y;
-        *dz = cell1.center.z - cell2.center.z;
-    }
+    const rd::Point center1 = cell1.get_center();
+    const rd::Point center2 = cell2.get_center();
+    *dx = center1.x - center2.x;
+    *dy = center1.y - center2.y;
+    *dz = center1.z - center2.z;
 }
 
 size_t rd::Grid::get_global_index3(size_t i, size_t j, size_t k) const {
@@ -2710,8 +2694,8 @@ rd::Grid::get_ijk1(size_t global_index) const {
 
 std::tuple<double, double, double> rd::Grid::get_xyz1(size_t global_index) {
     rd::Cell &cell = this->cells.at(global_index);
-    cell.assert_center();
-    return {cell.center.x, cell.center.y, cell.center.z};
+    const rd::Point center = cell.get_center();
+    return {center.x, center.y, center.z};
 }
 
 std::tuple<double, double, double> rd::Grid::get_xyz3(size_t i, size_t j,
@@ -2778,8 +2762,7 @@ std::tuple<double, double, double> rd::Grid::get_corner_xyz(size_t i, size_t j,
 
 double rd::Grid::get_cdepth1(size_t global_index) {
     rd::Cell &cell = this->cells.at(global_index);
-    cell.assert_center();
-    return cell.center.z;
+    return cell.get_center().z;
 }
 
 /** Returns the depth of the top surface of the cell. */
@@ -2897,15 +2880,15 @@ rd::NNCInfo *rd::Grid::get_cell_nnc_info1(size_t global_index) const {
 
 bool rd::Grid::cell_invalid1(size_t global_index) const {
     const rd::Cell &cell = this->cells.at(global_index);
-    return GET_CELL_FLAG((&cell), CELL_FLAG_TAINTED);
+    return cell.tainted;
 }
 
 bool rd::Grid::cell_valid1(size_t global_index) const {
     const rd::Cell &cell = this->cells.at(global_index);
-    if (GET_CELL_FLAG((&cell), CELL_FLAG_TAINTED))
+    if (cell.tainted)
         return false;
     else
-        return (GET_CELL_FLAG((&cell), CELL_FLAG_VALID));
+        return cell.valid;
 }
 
 void rd::Grid::assert_main_grid() const {
@@ -3293,7 +3276,7 @@ std::optional<size_t> rd::Grid::get_bottom_valid_index(size_t i,
         size_t global_index = this->get_global_index3(i, j, k);
 
         const rd::Cell &cell = this->cells.at(global_index);
-        if (GET_CELL_FLAG((&cell), CELL_FLAG_VALID))
+        if (cell.valid)
             return global_index;
     }
     return std::nullopt;
@@ -3304,7 +3287,7 @@ std::optional<size_t> rd::Grid::get_top_valid_index(size_t i, size_t j) const {
         size_t global_index = this->get_global_index3(i, j, k);
 
         const rd::Cell &cell = this->cells.at(global_index);
-        if (GET_CELL_FLAG((&cell), CELL_FLAG_VALID))
+        if (cell.valid)
             return global_index;
     }
     return std::nullopt;
