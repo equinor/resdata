@@ -3,7 +3,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdio>
-#include <memory>
 #include <optional>
 #include <vector>
 
@@ -72,77 +71,3 @@ public:
 };
 
 } // namespace rd
-
-using rd_coarse_cell_type = rd::CoarseCell;
-
-inline void rd_coarse_cell_free(rd_coarse_cell_type *coarse_cell) {
-    delete coarse_cell;
-}
-
-using rd_coarse_cell_ptr =
-    std::unique_ptr<rd_coarse_cell_type, decltype(&rd_coarse_cell_free)>;
-
-inline rd_coarse_cell_ptr rd_coarse_cell_alloc() {
-    return {new rd::CoarseCell, &rd_coarse_cell_free};
-}
-
-inline bool rd_coarse_cell_equal(const rd_coarse_cell_type *coarse_cell1,
-                                 const rd_coarse_cell_type *coarse_cell2) {
-    return coarse_cell1->equal(*coarse_cell2);
-}
-
-inline void rd_coarse_cell_update(rd_coarse_cell_type *coarse_cell, size_t i,
-                                  size_t j, size_t k, size_t global_index) {
-    coarse_cell->update(i, j, k, global_index);
-}
-
-inline const std::array<size_t, 6> &
-rd_coarse_cell_get_box(const rd_coarse_cell_type *coarse_cell) {
-    return coarse_cell->get_box();
-}
-
-inline const std::vector<size_t> &
-rd_coarse_cell_get_index_vector(rd_coarse_cell_type *coarse_cell) {
-    return coarse_cell->get_index_vector();
-}
-
-inline void
-rd_coarse_cell_reset_active_index(rd_coarse_cell_type *coarse_cell) {
-    coarse_cell->reset_active_index();
-}
-
-inline void rd_coarse_cell_update_index(rd_coarse_cell_type *coarse_cell,
-                                        size_t global_index,
-                                        size_t *active_index,
-                                        size_t *active_fracture_index,
-                                        int active_value) {
-    coarse_cell->update_index(global_index, *active_index,
-                              *active_fracture_index, active_value);
-}
-
-inline std::optional<size_t>
-rd_coarse_cell_get_active_index(const rd_coarse_cell_type *coarse_cell) {
-    return coarse_cell->get_active_index();
-}
-
-inline std::optional<size_t> rd_coarse_cell_get_active_fracture_index(
-    const rd_coarse_cell_type *coarse_cell) {
-    return coarse_cell->get_active_fracture_index();
-}
-
-inline size_t
-rd_coarse_cell_iget_active_cell_index(const rd_coarse_cell_type *coarse_cell,
-                                      size_t index) {
-    return coarse_cell->iget_active_cell_index(index);
-}
-
-inline int
-rd_coarse_cell_iget_active_value(const rd_coarse_cell_type *coarse_cell,
-                                 size_t index) {
-    return coarse_cell->iget_active_value(index);
-}
-
-inline size_t
-rd_coarse_cell_get_num_active(const rd_coarse_cell_type *coarse_cell) {
-    return coarse_cell->get_num_active();
-}

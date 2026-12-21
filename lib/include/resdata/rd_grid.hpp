@@ -81,7 +81,7 @@ public:
     bool coarsening_active;
     /** Group numbers are file supplied and may be sparse, so the groups are
         stored by number rather than in a vector indexed by number. */
-    std::unordered_map<int, rd_coarse_cell_ptr> coarse_cells;
+    std::unordered_map<int, std::unique_ptr<rd::CoarseCell>> coarse_cells;
     /** the two fields below are for *storing* lgr grid instances. observe
         that these fields will be NULL for lgr grids, i.e. grids with
         lgr_nr > 0. */
@@ -164,7 +164,7 @@ public:
 
     bool cell_in_coarse_group1(size_t global_index) const;
 
-    rd_coarse_cell_type *iget_coarse_group(int coarse_nr) const;
+    rd::CoarseCell *iget_coarse_group(int coarse_nr) const;
 
     /** Returns a vector with values from rd_kw from the column given by (i,j).
         If @rd_kw has size nactive the inactive k values will not be set and the
