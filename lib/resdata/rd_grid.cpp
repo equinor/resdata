@@ -3140,6 +3140,19 @@ float rd::Grid::output_scaling(UnitSystem output_unit) const {
     }
 }
 
+namespace {
+/* Opens filename for writing, formatted if the file name is that of a
+   formatted file type. */
+ERT::FortIO open_for_writing(const char *filename) {
+    bool fmt_file = false;
+    bool is_fmt;
+
+    if (rd_get_file_type(filename, &is_fmt, NULL) != FileType::OTHER)
+        fmt_file = is_fmt;
+    return ERT::FortIO(filename, std::ios_base::out, fmt_file);
+}
+} // namespace
+
 static void fwrite_mapunits(ERT::FortIO &fortio, UnitSystem output_unit) {
     rd::KW{MAPUNITS_KW,
            std::initializer_list<std::string>{length_units.at(output_unit)}}
@@ -3212,15 +3225,7 @@ static void fwrite_GRID__(const rd::Grid *grid, int coords_size,
 void rd::Grid::fwrite_GRID2(const char *filename,
                             UnitSystem output_unit) const {
     int coords_size = 5;
-    bool fmt_file = false;
-    {
-        bool is_fmt;
-
-        if (rd_get_file_type(filename, &is_fmt, NULL) != FileType::OTHER)
-            fmt_file = is_fmt;
-    }
-
-    ERT::FortIO fortio(filename, std::ios_base::out, fmt_file);
+    ERT::FortIO fortio = open_for_writing(filename);
     if (this->children.size() > 0)
         coords_size = 7;
 
@@ -3667,14 +3672,7 @@ static void fwrite_EGRID__(rd::Grid *grid, ERT::FortIO &fortio,
 }
 
 void rd::Grid::fwrite_EGRID(const char *filename, UnitSystem output_unit) {
-    bool fmt_file = false;
-    {
-        bool is_fmt;
-
-        if (rd_get_file_type(filename, &is_fmt, NULL) != FileType::OTHER)
-            fmt_file = is_fmt;
-    }
-    ERT::FortIO fortio(filename, std::ios_base::out, fmt_file);
+    ERT::FortIO fortio = open_for_writing(filename);
 
     fwrite_EGRID__(this, fortio, output_unit);
     for (const auto &igrid : this->LGR_list) {
