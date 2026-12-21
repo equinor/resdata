@@ -21,11 +21,10 @@
 #define RD_GRID_GLOBAL_GRID "Global" // used as key in hash tables over grids.
 #define RD_GRID_MAINGRID_LGR_NR 0
 
-struct rd_cell_struct;
-typedef struct rd_cell_struct rd_cell_type;
 namespace rd {
+struct Cell;
 class Grid;
-}
+} // namespace rd
 using rd_grid_ptr = std::unique_ptr<rd::Grid>;
 
 enum class OutsideGrid { above, below };
@@ -66,7 +65,7 @@ public:
     std::vector<size_t>
         inv_fracture_index_map; /* For fractures: this is list of total_active elements
                                    - which point back to the index_map. */
-    std::vector<rd_cell_type> cells;
+    std::vector<Cell> cells;
 
     std::optional<std::string>
         parent_name; /* the name of the parent for a nested lgr
