@@ -78,7 +78,6 @@ public:
     const rd::Grid *global_grid; /* the global grid
                                         - NULL for the main grid. */
 
-    bool coarsening_active;
     /** Group numbers are file supplied and may be sparse, so the groups are
         stored by number rather than in a vector indexed by number. */
     std::unordered_map<int, std::unique_ptr<rd::CoarseCell>> coarse_cells;

@@ -834,8 +834,7 @@ rd::Grid::Grid(const rd::Grid *global_grid, UnitSystem unit_system,
                bool init_valid)
     : lgr_nr(lgr_nr), ny(ny), nz(nz), nx(nx), total_active(0),
       total_active_fracture(0), parent_grid(NULL), global_grid(global_grid),
-      coarsening_active(false), dualp_flag(dualp_flag),
-      unit_system(unit_system), eclipse_version(0) {
+      dualp_flag(dualp_flag), unit_system(unit_system), eclipse_version(0) {
     // Check for int overflow in a roundabout way
     constexpr size_t max_size = INT_MAX;
     if (nx > max_size || ny > max_size || nz > max_size)
@@ -987,10 +986,9 @@ static void set_cell_GRID(rd::Grid *rd_grid, int coords_size, const int *coords,
                 cell.host_cell = static_cast<size_t>(coords[5] - 1);
             else
                 cell.host_cell = std::nullopt;
-            if (coords[6] > 0) {
+            if (coords[6] > 0)
                 cell.coarse_group = coords[6] - 1;
-                rd_grid->coarsening_active = true;
-            } else
+            else
                 cell.coarse_group = std::nullopt;
             break;
         default:
@@ -1209,16 +1207,14 @@ static rd::CoarseCell *get_or_create_coarse_cell(rd::Grid *rd_grid,
 }
 
 static void init_coarse_cells(rd::Grid *rd_grid) {
-    if (rd_grid->coarsening_active) {
-        for (size_t global_index = 0; global_index < rd_grid->size;
-             global_index++) {
-            const rd::Cell &cell = rd_grid->cells.at(global_index);
-            if (cell.coarse_group) {
-                rd::CoarseCell *coarse_cell = get_or_create_coarse_cell(
-                    rd_grid, cell.coarse_group.value());
-                const auto [i, j, k] = rd_grid->get_ijk1(global_index);
-                coarse_cell->update(i, j, k, global_index);
-            }
+    for (size_t global_index = 0; global_index < rd_grid->size;
+         global_index++) {
+        const rd::Cell &cell = rd_grid->cells.at(global_index);
+        if (cell.coarse_group) {
+            rd::CoarseCell *coarse_cell =
+                get_or_create_coarse_cell(rd_grid, cell.coarse_group.value());
+            const auto [i, j, k] = rd_grid->get_ijk1(global_index);
+            coarse_cell->update(i, j, k, global_index);
         }
     }
 }
@@ -1600,8 +1596,6 @@ alloc_GRDECL_kw__(rd::Grid *global_grid, int dualp_flag, bool apply_mapaxes,
     if (mapaxes != NULL)
         init_mapaxes(rd_grid.get(), apply_mapaxes, mapaxes);
 
-    if (corsnum != NULL)
-        rd_grid->coarsening_active = true;
     rd_grid->coord_kw = std::make_unique<rd::KW>(
         *coord_kw, std::string("COORD"), 0, coord_size);
     int j;
@@ -3216,7 +3210,7 @@ void rd::Grid::fwrite_GRID2(const char *filename,
     if (this->children.size() > 0)
         coords_size = 7;
 
-    if (this->coarsening_active)
+    if (this->have_coarse_cells())
         coords_size = 7;
 
     fwrite_GRID__(this, coords_size, fortio, output_unit);
@@ -3641,7 +3635,7 @@ static void fwrite_EGRID__(rd::Grid *grid, ERT::FortIO &fortio,
     grid->alloc_actnum_kw()->fwrite(fortio);
     if (is_lgr)
         alloc_hostnum_kw(grid)->fwrite(fortio);
-    if (grid->coarsening_active)
+    if (grid->have_coarse_cells())
         alloc_corsnum_kw(grid)->fwrite(fortio);
 
     rd::KW{ENDGRID_KW, 0, RD_INT}.fwrite(fortio);
