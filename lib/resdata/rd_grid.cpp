@@ -1885,8 +1885,7 @@ static rd_grid_ptr alloc_EGRID(const char *grid_file, bool apply_mapaxes) {
                     if (!lgr->parent_name)
                         host_grid = main_grid.get();
                     else
-                        host_grid =
-                            main_grid->get_lgr(lgr->parent_name->c_str());
+                        host_grid = main_grid->get_lgr(*lgr->parent_name);
 
                     install_lgr_EGRID(host_grid, lgr,
                                       hostnum_kw->get_vector<int>().data());
@@ -2129,7 +2128,7 @@ static rd_grid_ptr alloc_GRID(const char *grid_file, bool apply_mapaxes) {
             if (!lgr->parent_name)
                 host_grid = main_grid.get();
             else
-                host_grid = main_grid->get_lgr(lgr->parent_name->c_str());
+                host_grid = main_grid->get_lgr(*lgr->parent_name);
 
             install_lgr_GRID(host_grid, lgr);
         }
@@ -2906,47 +2905,11 @@ bool rd::Grid::cell_valid1(size_t global_index) const {
         return (GET_CELL_FLAG((&cell), CELL_FLAG_VALID));
 }
 
-static void __assert_main_grid(const rd::Grid *rd_grid) {
-    if (rd_grid->lgr_nr != RD_GRID_MAINGRID_LGR_NR)
+void rd::Grid::assert_main_grid() const {
+    if (this->lgr_nr != RD_GRID_MAINGRID_LGR_NR)
         throw std::invalid_argument(
             "tried to get LGR grid from another LGR_grid - only main grid "
             "can be used as first input");
-}
-
-rd::Grid *rd::Grid::get_lgr(const char *__lgr_name) const {
-    __assert_main_grid(this);
-    return this->LGR_hash.at(rd::strip_spaces(__lgr_name));
-}
-
-bool rd::Grid::has_lgr(const char *__lgr_name) const {
-    if (!__lgr_name)
-        return false;
-
-    __assert_main_grid(this);
-    return this->LGR_hash.count(rd::strip_spaces(__lgr_name)) > 0;
-}
-
-bool rd::Grid::has_lgr_nr(size_t lgr_nr) const {
-    __assert_main_grid(this);
-    return this->lgr_index_map.size() > lgr_nr;
-}
-
-size_t rd::Grid::get_num_lgr() const {
-    __assert_main_grid(this);
-    return this->LGR_list.size();
-}
-
-rd::Grid *rd::Grid::iget_lgr(size_t lgr_index) const {
-    __assert_main_grid(this);
-    return this->LGR_list.at(lgr_index).get();
-}
-
-rd::Grid *rd::Grid::get_lgr_from_lgr_nr(size_t lgr_nr) const {
-    __assert_main_grid(this);
-    {
-        size_t lgr_index = this->lgr_index_map.at(lgr_nr);
-        return this->LGR_list.at(lgr_index).get();
-    }
 }
 
 const rd::Grid *rd::Grid::get_cell_lgr1(size_t global_index) const {
@@ -2954,7 +2917,7 @@ const rd::Grid *rd::Grid::get_cell_lgr1(size_t global_index) const {
 }
 
 const char *rd::Grid::iget_lgr_name(size_t lgr_index) const {
-    __assert_main_grid(this);
+    this->assert_main_grid();
     if (lgr_index < this->LGR_list.size()) {
         const auto &lgr = this->LGR_list[lgr_index];
         return lgr->get_name();
@@ -2963,7 +2926,7 @@ const char *rd::Grid::iget_lgr_name(size_t lgr_index) const {
 }
 
 const char *rd::Grid::get_lgr_name(size_t lgr_nr) const {
-    __assert_main_grid(this);
+    this->assert_main_grid();
     if (lgr_nr == 0)
         return this->get_name();
     {

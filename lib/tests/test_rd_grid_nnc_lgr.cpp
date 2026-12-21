@@ -614,7 +614,7 @@ TEST_CASE_METHOD(Tmpdir, "Fetching lgr by name and index") {
             std::string name = grid->iget_lgr_name(0);
             REQUIRE_FALSE(name.empty());
             REQUIRE(name.back() != ' ');
-            REQUIRE(grid->has_lgr(name.c_str()));
+            REQUIRE(grid->has_lgr(name));
         }
 
         const rd::Grid *lgr = grid->iget_lgr(0);
@@ -711,10 +711,6 @@ TEST_CASE_METHOD(Tmpdir, "rd_grid_has_lgr name lookup", "[unittest]") {
 
     SECTION("does not strip interior whitespace") {
         REQUIRE_FALSE(grid->has_lgr("LG R1"));
-    }
-
-    SECTION("returns false for a NULL name") {
-        REQUIRE_FALSE(grid->has_lgr(nullptr));
     }
 
     SECTION("returns false for an empty / whitespace-only name") {
