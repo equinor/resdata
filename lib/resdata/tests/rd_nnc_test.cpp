@@ -49,7 +49,7 @@ void test_scan(const char *grid_filename) {
                         // Skipping matrix <-> fracture link in dual poro.
                         if (g2 >= 0 &&
                             static_cast<size_t>(g2) < lgr->get_global_size()) {
-                            nnc_info_type *nnc_info = lgr->get_cell_nnc_info1(
+                            rd::NNCInfo *nnc_info = lgr->get_cell_nnc_info1(
                                 static_cast<size_t>(g1));
                             const std::vector<size_t> &index_list =
                                 nnc_info->get_vector(lgr_nr)
@@ -74,7 +74,7 @@ void test_scan(const char *grid_filename) {
                     const int g = nncg_kw->at<int>(i) - 1;
                     const int l = nncl_kw->at<int>(i) - 1;
 
-                    nnc_info_type *nnc_info =
+                    rd::NNCInfo *nnc_info =
                         rd_grid->get_cell_nnc_info1(static_cast<size_t>(g));
                     test_assert_not_NULL(nnc_info);
                     {
@@ -102,7 +102,7 @@ void test_scan(const char *grid_filename) {
                     const int g1 = nnc1_kw->at<int>(i) - 1;
                     const int g2 = nnc2_kw->at<int>(i) - 1;
 
-                    nnc_info_type *nnc_info =
+                    rd::NNCInfo *nnc_info =
                         lgr1->get_cell_nnc_info1(static_cast<size_t>(g1));
                     const std::vector<size_t> &index_list =
                         nnc_info->get_vector(lgr_nr2)->get_grid_index_list();
