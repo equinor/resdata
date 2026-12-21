@@ -37,6 +37,7 @@
 #include <resdata/rd_grid.hpp>
 #include <resdata/nnc_info.hpp>
 #include <resdata/nnc_vector.hpp>
+#include <detail/resdata/rd_point.hpp>
 #include <resdata/rd_file_view.hpp>
 #include <resdata/FortIO.hpp>
 
@@ -509,105 +510,6 @@ static const int tetrahedron_permutations[2][12][3] = {{// K-
                                                         {7, 5, 6},
                                                         {4, 6, 5}}};
 
-typedef struct point_struct point_type;
-
-struct point_struct {
-    double x;
-    double y;
-    double z;
-};
-
-static void point_mapaxes_transform(point_type *p, const double origo[2],
-                                    const double unit_x[2],
-                                    const double unit_y[2]) {
-    double new_x = origo[0] + p->x * unit_x[0] + p->y * unit_y[0];
-    double new_y = origo[1] + p->x * unit_x[1] + p->y * unit_y[1];
-
-    p->x = new_x;
-    p->y = new_y;
-}
-
-static void point_mapaxes_invtransform(point_type *p, const double origo[2],
-                                       const double unit_x[2],
-                                       const double unit_y[2]) {
-    double norm = 1.0 / (unit_x[0] * unit_y[1] - unit_x[1] * unit_y[0]);
-    double dx = p->x - origo[0];
-    double dy = p->y - origo[1];
-
-    double org_x = (dx * unit_y[1] - dy * unit_y[0]) * norm;
-    double org_y = (-dx * unit_x[1] + dy * unit_x[0]) * norm;
-
-    p->x = org_x;
-    p->y = org_y;
-}
-
-static void point_inplace_add(point_type *point, const point_type *add) {
-    point->x += add->x;
-    point->y += add->y;
-    point->z += add->z;
-}
-
-static void point_inplace_sub(point_type *point, const point_type *sub) {
-    point->x -= sub->x;
-    point->y -= sub->y;
-    point->z -= sub->z;
-}
-
-static void point_inplace_scale(point_type *point, double scale_factor) {
-    point->x *= scale_factor;
-    point->y *= scale_factor;
-    point->z *= scale_factor;
-}
-
-/** Will compute the vector cross product B x C and store the result in A. */
-static void point_vector_cross(point_type *A, const point_type *B,
-                               const point_type *C) {
-    A->x = B->y * C->z - B->z * C->y;
-    A->y = -(B->x * C->z - B->z * C->x);
-    A->z = B->x * C->y - B->y * C->x;
-}
-
-static double point_dot_product(const point_type *v1, const point_type *v2) {
-    return v1->x * v2->x + v1->y * v2->y + v1->z * v2->z;
-}
-
-static void point_compare(const point_type *p1, const point_type *p2,
-                          bool *equal) {
-    const double tolerance = 0.001;
-
-    double diff_x = (fabs(p1->x - p2->x) / fabs(p1->x + p2->x + 1));
-    double diff_y = (fabs(p1->y - p2->y) / fabs(p1->y + p2->y + 1));
-    double diff_z = (fabs(p1->z - p2->z) / fabs(p1->z + p2->z + 1));
-
-    if (diff_x + diff_y + diff_z > tolerance)
-        *equal = false;
-}
-
-static void point_dump_ascii(const point_type *p, FILE *stream,
-                             const double *offset) {
-    if (offset)
-        fprintf(stream, "(%7.2f, %7.2f, %7.2f) ", p->x - offset[0],
-                p->y - offset[1], p->z - offset[2]);
-    else
-        fprintf(stream, "(%7.2f, %7.2f, %7.2f) ", p->x, p->y, p->z);
-}
-
-static void point_set(point_type *p, double x, double y, double z) {
-    p->x = x;
-    p->y = y;
-    p->z = z;
-}
-
-static void point_shift(point_type *p, double dx, double dy, double dz) {
-    p->x += dx;
-    p->y += dy;
-    p->z += dz;
-}
-
-static void point_copy_values(point_type *p, const point_type *src) {
-    point_set(p, src->x, src->y, src->z);
-}
-
 /** Indices used in the cell->active_index[] array. */
 #define MATRIX_INDEX 0
 #define FRACTURE_INDEX 1
@@ -627,8 +529,8 @@ static void point_copy_values(point_type *p, const point_type *src) {
 #define METER_TO_CM_SCALE_FACTOR 100.0
 
 struct rd_cell_struct {
-    point_type center;
-    point_type corner_list[8];
+    rd::Point center;
+    rd::Point corner_list[8];
 
     double
         volume; /* Cache volume - whether it is initialized or not is handled by a cell_flags. */
@@ -680,7 +582,8 @@ static void rd_cell_compare(const rd_cell_type &c1, const rd_cell_type &c2,
 
     if (*equal) {
         for (i = 0; i < 8; i++)
-            point_compare(&c1.corner_list[i], &c2.corner_list[i], equal);
+            if (!c1.corner_list[i].compare(c2.corner_list[i]))
+                *equal = false;
     }
 
     if (include_nnc) {
@@ -705,12 +608,12 @@ static void rd_cell_dump_ascii(rd_cell_type &cell, size_t i, size_t j, size_t k,
 
     rd_cell_assert_center(cell);
     fprintf(stream, "Center   : ");
-    point_dump_ascii(&cell.center, stream, offset);
+    cell.center.dump_ascii(stream, offset);
     fprintf(stream, "\n");
 
     for (int l = 0; l < 8; l++) {
         fprintf(stream, "Corner %d : ", l);
-        point_dump_ascii(&cell.corner_list[l], stream, offset);
+        cell.corner_list[l].dump_ascii(stream, offset);
         fprintf(stream, "\n");
     }
     fprintf(stream, "\n");
@@ -753,12 +656,12 @@ static void rd_cell_fwrite_GRID(const rd::Grid *grid, const rd_cell_type &cell,
     coords_kw->fwrite(fortio);
     {
         std::vector<float> &corners = corners_kw->get_vector<float>();
-        point_type point;
+        rd::Point point;
 
         for (size_t c = 0; c < 8; c++) {
-            point_copy_values(&point, &cell.corner_list[c]);
+            point.copy_values(cell.corner_list[c]);
             if (grid->mapaxes_enabled)
-                point_mapaxes_invtransform(&point, grid->origo, grid->unit_x,
+                point.mapaxes_invtransform(grid->origo, grid->unit_x,
                                            grid->unit_y);
 
             corners[3 * c] = static_cast<float>(point.x);
@@ -848,10 +751,10 @@ static void rd_cell_taint_cell(rd_cell_type *cell) {
     // Second heuristic to invalidate cells.
     if (cell->active == CELL_NOT_ACTIVE) {
         if (!GET_CELL_FLAG(cell, CELL_FLAG_TAINTED)) {
-            const point_type p0 = cell->corner_list[0];
+            const rd::Point p0 = cell->corner_list[0];
             int cell_index = 1;
             while (true) {
-                const point_type pi = cell->corner_list[cell_index];
+                const rd::Point pi = cell->corner_list[cell_index];
                 if (pi.z != p0.z)
                     // There is a difference - the cell is certainly valid.
                     break;
@@ -873,8 +776,8 @@ static int rd_cell_get_twist(const rd_cell_type &cell) {
     int twist_count = 0;
 
     for (int c = 0; c < 4; c++) {
-        const point_type *p1 = &cell.corner_list[c];
-        const point_type *p2 = &cell.corner_list[c + 4];
+        const rd::Point *p1 = &cell.corner_list[c];
+        const rd::Point *p2 = &cell.corner_list[c + 4];
         if ((p2->z - p1->z) < 0)
             twist_count += 1;
     }
@@ -899,10 +802,10 @@ static void rd_cell_init(rd_cell_type *cell, bool init_valid) {
 }
 
 static void rd_cell_set_center(rd_cell_type &cell) {
-    point_set(&cell.center, 0, 0, 0);
+    cell.center.set(0, 0, 0);
     for (auto &c : cell.corner_list)
-        point_inplace_add(&cell.center, &c);
-    point_inplace_scale(&cell.center, 1.0 / 8.0);
+        cell.center += c;
+    cell.center *= 1.0 / 8.0;
 
     SET_CELL_FLAG((&cell), CELL_FLAG_CENTER);
 }
@@ -982,16 +885,16 @@ static double rd_cell_get_volume(const rd_cell_type &cell) {
 typedef struct tetrahedron_struct tetrahedron_type;
 
 struct tetrahedron_struct {
-    point_type p0;
-    point_type p1;
-    point_type p2;
-    point_type p3;
+    rd::Point p0;
+    rd::Point p1;
+    rd::Point p2;
+    rd::Point p3;
 };
 
 /** Calculates the volume of a tetrahedron, a normalization of 1/6 is
     omitted. */
 static inline double tetrahedron_volume6(tetrahedron_type tet) {
-    point_type bxc;
+    rd::Point bxc;
 
     // vector subtraction
     tet.p0.x -= tet.p3.x;
@@ -1016,7 +919,7 @@ static inline double tetrahedron_volume6(tetrahedron_type tet) {
 }
 
 /** Returns true if and only if the point p is inside the tetrahedron tet. */
-static bool tetrahedron_contains(tetrahedron_type tet, const point_type p) {
+static bool tetrahedron_contains(tetrahedron_type tet, const rd::Point p) {
     const double epsilon = 1e-9;
     double tetra_volume = fabs(tetrahedron_volume6(tet));
 
@@ -1024,10 +927,10 @@ static bool tetrahedron_contains(tetrahedron_type tet, const point_type p) {
         return false;
 
     // Decomposes tetrahedron into 4 new tetrahedrons
-    point_type tetra_points[4] = {tet.p0, tet.p1, tet.p2, tet.p3};
+    rd::Point tetra_points[4] = {tet.p0, tet.p1, tet.p2, tet.p3};
     double decomposition_volume = 0;
     for (int i = 0; i < 4; ++i) {
-        const point_type tmp = tetra_points[i];
+        const rd::Point tmp = tetra_points[i];
         tetra_points[i] = p;
 
         // Compute volum of decomposition tetrahedron
@@ -1044,23 +947,22 @@ static bool tetrahedron_contains(tetrahedron_type tet, const point_type p) {
     return (fabs(tetra_volume - decomposition_volume) < epsilon);
 }
 
-static double parallelogram_area3d(const point_type *p0, const point_type *p1,
-                                   const point_type *p2) {
-    point_type a = *p1;
-    point_type b = *p2;
-    point_inplace_sub(&a, p0);
-    point_inplace_sub(&b, p0);
+static double parallelogram_area3d(const rd::Point *p0, const rd::Point *p1,
+                                   const rd::Point *p2) {
+    rd::Point a = *p1;
+    rd::Point b = *p2;
+    a -= *p0;
+    b -= *p0;
 
-    point_type c;
-    point_vector_cross(&c, &a, &b);
-    return sqrt(point_dot_product(&c, &c));
+    const rd::Point c = a.cross(b);
+    return sqrt(c.dot(c));
 }
 
 /** Returns true if and only if point p is contained in the triangle denoted by
     p0, p1 and p2. Note that if the triangle is a line, the function will still
     return true if the point lies on the line segment. */
-static bool triangle_contains3d(const point_type *p0, const point_type *p1,
-                                const point_type *p2, const point_type *p) {
+static bool triangle_contains3d(const rd::Point *p0, const rd::Point *p1,
+                                const rd::Point *p2, const rd::Point *p) {
     double epsilon = 1e-10;
     double vt = parallelogram_area3d(p0, p1, p2);
 
@@ -1097,21 +999,21 @@ static void rd_cell_init_regular(rd_cell_type &cell, const double *offset,
                                  size_t global_index, const double *ivec,
                                  const double *jvec, const double *kvec,
                                  const int *actnum) {
-    point_set(&cell.corner_list[0], offset[0], offset[1],
-              offset[2]); // Point 0
+    cell.corner_list[0].set(offset[0], offset[1],
+                            offset[2]); // Point 0
 
     cell.corner_list[1] = cell.corner_list[0]; // Point 1
-    point_shift(&cell.corner_list[1], ivec[0], ivec[1], ivec[2]);
+    cell.corner_list[1] += rd::Point{ivec[0], ivec[1], ivec[2]};
 
     cell.corner_list[2] = cell.corner_list[0]; // Point 2
-    point_shift(&cell.corner_list[2], jvec[0], jvec[1], jvec[2]);
+    cell.corner_list[2] += rd::Point{jvec[0], jvec[1], jvec[2]};
 
     cell.corner_list[3] = cell.corner_list[1]; // Point 3
-    point_shift(&cell.corner_list[3], jvec[0], jvec[1], jvec[2]);
+    cell.corner_list[3] += rd::Point{jvec[0], jvec[1], jvec[2]};
 
     for (size_t i = 0; i < 4; i++) {
         cell.corner_list[i + 4] = cell.corner_list[i]; // Point 4-7
-        point_shift(&cell.corner_list[i + 4], kvec[0], kvec[1], kvec[2]);
+        cell.corner_list[i + 4] += rd::Point{kvec[0], kvec[1], kvec[2]};
     }
 
     if (actnum != NULL)
@@ -1197,11 +1099,11 @@ static void set_cell_EGRID(rd::Grid *rd_grid, size_t i, size_t j, size_t k,
     for (int iz = 0; iz < 2; iz++) {
         for (int ip = 0; ip < 4; ip++) {
             int c = ip + iz * 4;
-            point_set(&cell.corner_list[c], x[ip][iz], y[ip][iz], z[ip][iz]);
+            cell.corner_list[c].set(x[ip][iz], y[ip][iz], z[ip][iz]);
 
             if (rd_grid->mapaxes_enabled)
-                point_mapaxes_transform(&cell.corner_list[c], rd_grid->origo,
-                                        rd_grid->unit_x, rd_grid->unit_y);
+                cell.corner_list[c].mapaxes_transform(
+                    rd_grid->origo, rd_grid->unit_x, rd_grid->unit_y);
         }
     }
 
@@ -1306,13 +1208,12 @@ static void set_cell_GRID(rd::Grid *rd_grid, int coords_size, const int *coords,
 
         if (matrix_cell) {
             for (size_t c = 0; c < 8; c++) {
-                point_set(&cell.corner_list[c], corners[3 * c],
-                          corners[3 * c + 1], corners[3 * c + 2]);
+                cell.corner_list[c].set(corners[3 * c], corners[3 * c + 1],
+                                        corners[3 * c + 2]);
 
                 if (rd_grid->mapaxes_enabled)
-                    point_mapaxes_transform(&cell.corner_list[c],
-                                            rd_grid->origo, rd_grid->unit_x,
-                                            rd_grid->unit_y);
+                    cell.corner_list[c].mapaxes_transform(
+                        rd_grid->origo, rd_grid->unit_x, rd_grid->unit_y);
             }
         }
     }
@@ -1545,7 +1446,7 @@ bool rd::Grid::cell_in_coarse_group1(size_t global_index) const {
     return cell.coarse_group.has_value();
 }
 
-static void pillar_cross_planes(const point_type *p0, double e_x, double e_y,
+static void pillar_cross_planes(const rd::Point *p0, double e_x, double e_y,
                                 double e_z, const double *z, double *x,
                                 double *y) {
     if (e_z != 0) {
@@ -1734,7 +1635,7 @@ static void init_GRDECL_data_jslice(rd::Grid *rd_grid, const float *zcorn,
     const size_t nz = rd_grid->nz;
 
     for (size_t i = 0; i < nx; i++) {
-        point_type pillars[4][2];
+        rd::Point pillars[4][2];
         size_t pillar_index[4];
         pillar_index[0] = 6 * (j * (nx + 1) + i);
         pillar_index[1] = 6 * (j * (nx + 1) + i + 1);
@@ -1743,12 +1644,12 @@ static void init_GRDECL_data_jslice(rd::Grid *rd_grid, const float *zcorn,
 
         for (int ip = 0; ip < 4; ip++) {
             size_t index = pillar_index[ip];
-            point_set(&pillars[ip][0], coord[index], coord[index + 1],
-                      coord[index + 2]);
+            pillars[ip][0].set(coord[index], coord[index + 1],
+                               coord[index + 2]);
 
             index += 3;
-            point_set(&pillars[ip][1], coord[index], coord[index + 1],
-                      coord[index + 2]);
+            pillars[ip][1].set(coord[index], coord[index + 1],
+                               coord[index + 2]);
         }
 
         {
@@ -2805,7 +2706,7 @@ typedef enum {
 
 /** Returns whether the given point is contained within the minimal cube
     encapsulating the cell that has all faces parallel to a coordinate plane. */
-static bool cube_contains(const rd_cell_type &cell, const point_type *p) {
+static bool cube_contains(const rd_cell_type &cell, const rd::Point *p) {
     if (p->z < rd_cell_min_z(cell))
         return false;
 
@@ -2829,12 +2730,12 @@ static bool cube_contains(const rd_cell_type &cell, const point_type *p) {
 
 /** Returns true if and only if p is on plane "plane" of cell when decomposed by "method". */
 static bool on_plane(const rd_cell_type &cell, const int method,
-                     const int plane, const point_type *p) {
-    const point_type *p0 =
+                     const int plane, const rd::Point *p) {
+    const rd::Point *p0 =
         &cell.corner_list[tetrahedron_permutations[method][plane][0]];
-    const point_type *p1 =
+    const rd::Point *p1 =
         &cell.corner_list[tetrahedron_permutations[method][plane][1]];
-    const point_type *p2 =
+    const rd::Point *p2 =
         &cell.corner_list[tetrahedron_permutations[method][plane][2]];
     return triangle_contains3d(p0, p1, p2, p);
 }
@@ -2856,7 +2757,7 @@ static bool on_plane(const rd_cell_type &cell, const int method,
     Note: The correctness of this function relies *HEAVILY* on the permutation of the
     tetrahedrons in the decompositions. */
 static face_status_enum on_cell_face(const rd_cell_type &cell, const int method,
-                                     const point_type *p, const bool max_i,
+                                     const rd::Point *p, const bool max_i,
                                      const bool max_j, const bool max_k) {
 
     int k_minus = 0, j_pluss = 1, i_minus = 2, i_pluss = 3, j_minus = 4,
@@ -2909,11 +2810,11 @@ static face_status_enum on_cell_face(const rd_cell_type &cell, const int method,
 
     The sole purpose of this functions is to make concave_cell_contains
     more readable. */
-static bool tetrahedron_by_points_contains(const point_type *p0,
-                                           const point_type *p1,
-                                           const point_type *p2,
-                                           const point_type *p3,
-                                           const point_type *p) {
+static bool tetrahedron_by_points_contains(const rd::Point *p0,
+                                           const rd::Point *p1,
+                                           const rd::Point *p2,
+                                           const rd::Point *p3,
+                                           const rd::Point *p) {
 
     tetrahedron_type pro_tet;
     pro_tet.p0 = *p0;
@@ -2932,15 +2833,15 @@ static bool tetrahedron_by_points_contains(const point_type *p0,
 
     Note: This function relies *HEAVILY* on the permutation of tetrahedron_permutations. */
 static bool concave_cell_contains(const rd_cell_type &cell, int method,
-                                  const point_type *p) {
+                                  const rd::Point *p) {
 
-    const point_type *dia[2][2] = {
+    const rd::Point *dia[2][2] = {
         {&cell.corner_list[tetrahedron_permutations[method][0][1]],
          &cell.corner_list[tetrahedron_permutations[method][0][2]]},
         {&cell.corner_list[tetrahedron_permutations[method][10][1]],
          &cell.corner_list[tetrahedron_permutations[method][10][2]]}};
 
-    const point_type *extra[2][2] = {
+    const rd::Point *extra[2][2] = {
         {&cell.corner_list[tetrahedron_permutations[method][0][0]],
          &cell.corner_list[tetrahedron_permutations[method][1][0]]},
         {&cell.corner_list[tetrahedron_permutations[method][10][0]],
@@ -2980,10 +2881,10 @@ static bool concave_cell_contains(const rd_cell_type &cell, int method,
     containtment of points of cell faces. */
 static bool cell_contains_xyz3(const rd::Grid *rd_grid, size_t i, size_t j,
                                size_t k, double x, double y, double z) {
-    point_type p;
+    rd::Point p;
     const rd_cell_type &cell =
         rd_grid->cells.at(rd_grid->get_global_index3(i, j, k));
-    point_set(&p, x, y, z);
+    p.set(x, y, z);
     // Chooses the approperiate decomposition method for the cell (0 or 1)
     int method = static_cast<int>((i + j + k) % 2);
 
@@ -3033,7 +2934,7 @@ static void clear_visited(rd::Grid *grid) {
 static std::optional<size_t> box_contains_xyz(rd::Grid *grid, size_t i1,
                                               size_t i2, size_t j1, size_t j2,
                                               size_t k1, size_t k2,
-                                              const point_type *p) {
+                                              const rd::Point *p) {
     for (size_t k = k1; k < k2; k++)
         for (size_t j = j1; j < j2; j++)
             for (size_t i = i1; i < i2; i++) {
@@ -3053,7 +2954,7 @@ static std::optional<size_t> box_contains_xyz(rd::Grid *grid, size_t i1,
 static std::optional<size_t>
 get_global_index_from_xyz_around_box(rd::Grid *grid, double x, double y,
                                      double z, size_t start_index, size_t delta,
-                                     point_type *p) {
+                                     rd::Point *p) {
     // Try neighbours
     size_t i, j, k;
     grid->get_ijk1(start_index, &i, &j, &k);
@@ -3072,8 +2973,8 @@ get_global_index_from_xyz_around_box(rd::Grid *grid, double x, double y,
 std::optional<size_t>
 rd::Grid::get_global_index_from_xyz(double x, double y, double z,
                                     std::optional<size_t> start_index) {
-    point_type p;
-    point_set(&p, x, y, z);
+    rd::Point p;
+    p.set(x, y, z);
     clear_visited(this);
 
     if (start_index.has_value()) {
@@ -3281,7 +3182,7 @@ void rd::Grid::get_cell_corner_xyz1(size_t global_index, int corner_nr,
                                     double *zpos) const {
     if ((corner_nr >= 0) && (corner_nr <= 7)) {
         const rd_cell_type &cell = this->cells.at(global_index);
-        const point_type point = cell.corner_list[corner_nr];
+        const rd::Point point = cell.corner_list[corner_nr];
         *xpos = point.x;
         *ypos = point.y;
         *zpos = point.z;
@@ -3292,7 +3193,7 @@ void rd::Grid::export_cell_corners1(size_t global_index, double *x, double *y,
                                     double *z) const {
     const rd_cell_type &cell = this->cells.at(global_index);
     for (int i = 0; i < 8; i++) {
-        const point_type point = cell.corner_list[i];
+        const rd::Point point = cell.corner_list[i];
         x[i] = point.x;
         y[i] = point.y;
         z[i] = point.z;
@@ -3984,8 +3885,8 @@ static bool init_coord_section__(const rd::Grid *grid, size_t i, size_t j,
                         i, j));
 
     {
-        point_type top_point;
-        point_type bottom_point;
+        rd::Point top_point;
+        rd::Point bottom_point;
 
         const rd_cell_type &bottom_cell = grid->cells.at(*bottom_index);
         const rd_cell_type &top_cell = grid->cells.at(*top_index);
@@ -3997,18 +3898,17 @@ static bool init_coord_section__(const rd::Grid *grid, size_t i, size_t j,
         size_t coord_offset =
             6 * ((j + j_corner) * (grid->nx + 1) + (i + i_corner));
         {
-            point_copy_values(&top_point, &top_cell.corner_list[corner_index]);
-            point_copy_values(&bottom_point,
-                              &bottom_cell.corner_list[corner_index + 4]);
+            top_point.copy_values(top_cell.corner_list[corner_index]);
+            bottom_point.copy_values(bottom_cell.corner_list[corner_index + 4]);
 
             if ((top_point.z == bottom_point.z) && (force_set == false)) {
                 return false;
             } else {
                 if (grid->mapaxes_enabled) {
-                    point_mapaxes_invtransform(&top_point, grid->origo,
-                                               grid->unit_x, grid->unit_y);
-                    point_mapaxes_invtransform(&bottom_point, grid->origo,
-                                               grid->unit_x, grid->unit_y);
+                    top_point.mapaxes_invtransform(grid->origo, grid->unit_x,
+                                                   grid->unit_y);
+                    bottom_point.mapaxes_invtransform(grid->origo, grid->unit_x,
+                                                      grid->unit_y);
                 }
 
                 if (coord_float) {
@@ -4092,10 +3992,10 @@ static void init_zcorn_data__(const rd::Grid *grid, float *zcorn_float,
                 const rd_cell_type &cell = grid->cells.at(cell_index);
 
                 for (size_t l = 0; l < 2; l++) {
-                    point_type p0 = cell.corner_list[4 * l];
-                    point_type p1 = cell.corner_list[4 * l + 1];
-                    point_type p2 = cell.corner_list[4 * l + 2];
-                    point_type p3 = cell.corner_list[4 * l + 3];
+                    rd::Point p0 = cell.corner_list[4 * l];
+                    rd::Point p1 = cell.corner_list[4 * l + 1];
+                    rd::Point p2 = cell.corner_list[4 * l + 2];
+                    rd::Point p3 = cell.corner_list[4 * l + 3];
 
                     size_t z1 =
                         k * 8 * nx * ny + j * 4 * nx + 2 * i + l * 4 * nx * ny;
