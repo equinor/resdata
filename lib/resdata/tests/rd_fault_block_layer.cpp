@@ -28,8 +28,7 @@ void test_create(rd::Grid *grid, rd::KW *fault_block_kw) {
         fault_block_layer_scan_kw(layer, fault_block_kw);
         {
             auto block = fault_block_layer_iget_block(layer, 0);
-            double x, y, z;
-            grid->get_xyz3(4, 4, k, &x, &y, &z);
+            const auto [x, y, z] = grid->get_xyz3(4, 4, k);
             test_assert_double_equal(x, block->get_xc());
             test_assert_double_equal(y, block->get_yc());
         }

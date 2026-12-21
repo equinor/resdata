@@ -22,10 +22,8 @@ void test_coarse_cell(const rd::Grid *grid, rd_coarse_cell_type *cell) {
 
     bool first = true;
     for (size_t gi : rd_coarse_cell_get_index_vector(cell)) {
-        size_t i, j, k;
-
         /* The coordinates are right */
-        grid->get_ijk1(gi, &i, &j, &k);
+        const auto [i, j, k] = grid->get_ijk1(gi);
         if ((i < ijk[0]) || (i > ijk[1]))
             test_error_exit("i:%zu not inside range [%zu,%zu] \n", i, ijk[0],
                             ijk[1]);

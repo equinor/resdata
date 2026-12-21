@@ -132,13 +132,6 @@ TEST_CASE("Test utility functions on a regular grid", "[unittest]") {
             REQUIRE(grid->get_ny() == 2);
             REQUIRE(grid->get_nz() == 2);
 
-            size_t nx, ny, nz, nactive;
-            grid->get_dims(&nx, &ny, &nz, &nactive);
-            REQUIRE(nx == 2);
-            REQUIRE(ny == 2);
-            REQUIRE(nz == 2);
-            REQUIRE(nactive == 7);
-
             REQUIRE(grid->get_global_size() == 8);
             REQUIRE(grid->get_nactive() == 7);
             REQUIRE(grid->get_active_size() == 7);
@@ -159,8 +152,7 @@ TEST_CASE("Test utility functions on a regular grid", "[unittest]") {
             size_t global_idx = grid->get_global_index3(0, 0, 0);
             REQUIRE(global_idx == 0);
 
-            size_t i, j, k;
-            grid->get_ijk1(global_idx, &i, &j, &k);
+            const auto [i, j, k] = grid->get_ijk1(global_idx);
             REQUIRE(i == 0);
             REQUIRE(j == 0);
             REQUIRE(k == 0);
@@ -189,26 +181,25 @@ TEST_CASE("Test utility functions on a regular grid", "[unittest]") {
         }
 
         SECTION("Position and geometry") {
-            double x, y, z;
-            grid->get_xyz3(0, 0, 0, &x, &y, &z);
-            REQUIRE(x == 0.5);
-            REQUIRE(y == 1.0);
-            REQUIRE(z == 1.5);
+            const auto [x0, y0, z0] = grid->get_xyz3(0, 0, 0);
+            REQUIRE(x0 == 0.5);
+            REQUIRE(y0 == 1.0);
+            REQUIRE(z0 == 1.5);
 
-            grid->get_xyz1(1, &x, &y, &z);
-            REQUIRE(x == 1.5);
-            REQUIRE(y == 1.0);
-            REQUIRE(z == 1.5);
+            const auto [x1, y1, z1] = grid->get_xyz1(1);
+            REQUIRE(x1 == 1.5);
+            REQUIRE(y1 == 1.0);
+            REQUIRE(z1 == 1.5);
 
-            grid->get_corner_xyz(0, 0, 0, &x, &y, &z);
+            const auto [x, y, z] = grid->get_corner_xyz(0, 0, 0);
             REQUIRE(x == 0.0);
             REQUIRE(y == 0.0);
             REQUIRE(z == 0.0);
 
-            grid->get_cell_corner_xyz1(0, 3, &x, &y, &z);
-            REQUIRE(x == 1.0);
-            REQUIRE(y == 2.0);
-            REQUIRE(z == 0.0);
+            const auto [cx, cy, cz] = grid->get_cell_corner_xyz1(0, 3);
+            REQUIRE(cx == 1.0);
+            REQUIRE(cy == 2.0);
+            REQUIRE(cz == 0.0);
 
             double corners_x[8], corners_y[8], corners_z[8];
             grid->export_cell_corners1(0, corners_x, corners_y, corners_z);
@@ -289,19 +280,17 @@ TEST_CASE("Test utility functions on a regular grid", "[unittest]") {
         }
 
         SECTION("Cell containment") {
-            double x, y, z;
-            grid->get_xyz1(0, &x, &y, &z);
+            const auto [x, y, z] = grid->get_xyz1(0);
 
             REQUIRE(grid->cell_contains_xyz1(0, x, y, z));
 
             auto found_idx = grid->get_global_index_from_xyz(x, y, z, 0);
             REQUIRE(found_idx == 0);
 
-            size_t i_found, j_found;
-            bool found_ij = grid->get_ij_from_xy(x, y, 0, &i_found, &j_found);
-            REQUIRE(found_ij);
-            REQUIRE(i_found == 0);
-            REQUIRE(j_found == 0);
+            auto found_ij = grid->get_ij_from_xy(x, y, 0);
+            REQUIRE(found_ij.has_value());
+            REQUIRE(std::get<0>(*found_ij) == 0);
+            REQUIRE(std::get<1>(*found_ij) == 0);
         }
 
         SECTION("Grid properties") {
