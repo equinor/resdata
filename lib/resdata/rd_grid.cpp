@@ -247,9 +247,9 @@ namespace fs = std::filesystem;
        the coarse group that the current cell is part of, or the value
        COARSE_NONE for cells which are not part of a coarsening group.
 
-    2. The details of a coarse cell is implemented in rd_coarse_cell.c.
+    2. The details of a coarse cell is implemented in rd::CoarseCell.
 
-    3. The rd_grid structure contains a list of rd_coarse_cell
+    3. The rd_grid structure contains a list of rd::CoarseCell
        instances in the coarse_cells vector.
 
     4. The introduction of coarse groups makes the concept of active
@@ -269,9 +269,9 @@ namespace fs = std::filesystem;
 
     - size_t rd::Grid::get_num_coarse_groups() const
     - bool rd::Grid::have_coarse_cells() const
-    - rd_coarse_cell_type *rd::Grid::iget_coarse_group(int coarse_nr) const
+    - rd::CoarseCell *rd::Grid::iget_coarse_group(int coarse_nr) const
 
-  In addition to the API presented by the rd_coarse_cell.c implementation.
+  In addition to the API presented by the rd::CoarseCell class.
 
   About dual porosity
   -------------------
@@ -1070,7 +1070,7 @@ static void realloc_index_map(rd::Grid *rd_grid) {
     // main grid, the inverse active -> global mapping will map to the
     // first active cell in the coarse cell.
     for (const auto &entry : rd_grid->coarse_cells) {
-        rd_coarse_cell_type *coarse_cell = entry.second.get();
+        rd::CoarseCell *coarse_cell = entry.second.get();
 
         if (coarse_cell->get_num_active() > 0) {
             size_t global_index = coarse_cell->iget_active_cell_index(0);
@@ -1128,7 +1128,7 @@ static void set_active_index(rd::Grid *rd_grid) {
         // --- More involved path in the case of coarsening groups. ---
 
         // 1: Reset the coarse cell active_indices.
-        // In the involved path rd_coarse_cell_update_index() only updates
+        // In the involved path CoarseCell::update_index() only updates
         // the coarse cells' active_index if it is unset.
         for (const auto &entry : rd_grid->coarse_cells)
             entry.second->reset_active_index();
@@ -1154,7 +1154,7 @@ static void set_active_index(rd::Grid *rd_grid) {
                     }
 
                 } else {
-                    rd_coarse_cell_type *coarse_cell =
+                    rd::CoarseCell *coarse_cell =
                         rd_grid->iget_coarse_group(cell.coarse_group.value());
                     coarse_cell->update_index(global_index, &active_index,
                                               &active_fracture_index,
@@ -1168,7 +1168,7 @@ static void set_active_index(rd::Grid *rd_grid) {
         // common value for the coarse cell.
 
         for (const auto &entry : rd_grid->coarse_cells) {
-            rd_coarse_cell_type *coarse_cell = entry.second.get();
+            rd::CoarseCell *coarse_cell = entry.second.get();
 
             if (coarse_cell->get_num_active() > 0) {
                 auto cell_active_index = coarse_cell->get_active_index();
@@ -1200,11 +1200,12 @@ static void update_index(rd::Grid *rd_grid) {
     realloc_index_map(rd_grid);
 }
 
-static rd_coarse_cell_type *get_or_create_coarse_cell(rd::Grid *rd_grid,
-                                                      int coarse_nr) {
+static rd::CoarseCell *get_or_create_coarse_cell(rd::Grid *rd_grid,
+                                                 int coarse_nr) {
     auto it = rd_grid->coarse_cells.find(coarse_nr);
     if (it == rd_grid->coarse_cells.end())
-        it = rd_grid->coarse_cells.emplace(coarse_nr, rd_coarse_cell_alloc())
+        it = rd_grid->coarse_cells
+                 .emplace(coarse_nr, std::make_unique<rd::CoarseCell>())
                  .first;
 
     return it->second.get();
@@ -1216,7 +1217,7 @@ static void init_coarse_cells(rd::Grid *rd_grid) {
              global_index++) {
             const rd::Cell &cell = rd_grid->cells.at(global_index);
             if (cell.coarse_group) {
-                rd_coarse_cell_type *coarse_cell = get_or_create_coarse_cell(
+                rd::CoarseCell *coarse_cell = get_or_create_coarse_cell(
                     rd_grid, cell.coarse_group.value());
                 const auto [i, j, k] = rd_grid->get_ijk1(global_index);
                 coarse_cell->update(i, j, k, global_index);
@@ -1225,7 +1226,7 @@ static void init_coarse_cells(rd::Grid *rd_grid) {
     }
 }
 
-rd_coarse_cell_type *rd::Grid::iget_coarse_group(int coarse_nr) const {
+rd::CoarseCell *rd::Grid::iget_coarse_group(int coarse_nr) const {
     // Group numbers are not necessarily consecutive; unused numbers give null.
     auto it = this->coarse_cells.find(coarse_nr);
     return it == this->coarse_cells.end() ? nullptr : it->second.get();
@@ -3449,7 +3450,7 @@ void rd::Grid::init_actnum_data(int *actnum) const {
         else {
             // In the case of coarse cells we must query the coarse cell for
             // the original, uncoarsened distribution of actnum values.
-            rd_coarse_cell_type *coarse_cell =
+            rd::CoarseCell *coarse_cell =
                 this->iget_coarse_group(cell.coarse_group.value());
 
             // 1: Set all the elements in the coarse group to inactive.

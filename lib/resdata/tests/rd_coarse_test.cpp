@@ -16,7 +16,7 @@
 
 namespace fs = std::filesystem;
 
-void test_coarse_cell(const rd::Grid *grid, rd_coarse_cell_type *cell) {
+void test_coarse_cell(const rd::Grid *grid, rd::CoarseCell *cell) {
     const auto &ijk = cell->get_box();
     std::optional<size_t> prev_active;
 
@@ -75,7 +75,7 @@ int main(int argc, char **argv) {
     }
 
     for (size_t ic = 0; ic < GRID->get_num_coarse_groups(); ic++) {
-        rd_coarse_cell_type *coarse_cell =
+        rd::CoarseCell *coarse_cell =
             GRID->iget_coarse_group(static_cast<int>(ic));
         test_coarse_cell(GRID.get(), coarse_cell);
     }
