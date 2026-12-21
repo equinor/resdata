@@ -73,8 +73,7 @@ static rd_grid_ptr generate_coordkw_grid(
     rd::KW coord_kw{COORD_KW, std::move(coord_data)};
     rd::KW zcorn_kw{ZCORN_KW, std::move(zcorn_data)};
 
-    return rd_grid_ptr(rd_grid_alloc_GRDECL_kw(num_x, num_y, num_z, &zcorn_kw,
-                                               &coord_kw, NULL, NULL));
+    return rd::Grid::read_grdecl(num_x, num_y, num_z, &zcorn_kw, &coord_kw);
 }
 
 TEST_CASE("Layer getters and setters", "[layer]") {

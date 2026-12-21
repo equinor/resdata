@@ -1649,15 +1649,11 @@ static std::unique_ptr<rd::KW> alloc_gridhead_kw(size_t nx, size_t ny,
     return std::make_unique<rd::KW>(GRIDHEAD_KW, std::move(gridhead_data));
 }
 
-/** If you create/load rd_kw instances for the various fields, this
-    function can be used to create a GRID instance, without going
-    through a GRID/EGRID file. Does not support LGR or coarsening
-    hierarchies. */
-rd::Grid *rd_grid_alloc_GRDECL_kw(size_t nx, size_t ny, size_t nz,
+rd_grid_ptr rd::Grid::read_grdecl(size_t nx, size_t ny, size_t nz,
                                   const rd::KW *zcorn_kw,
                                   const rd::KW *coord_kw,
-                                  const rd::KW *actnum_kw,    /* Can be NULL */
-                                  const rd::KW *mapaxes_kw) { /* Can be NULL */
+                                  const rd::KW *actnum_kw,
+                                  const rd::KW *mapaxes_kw) {
 
     // The dimensions are stored as signed 32 bit integers in GRIDHEAD
     constexpr size_t max_dim = std::numeric_limits<int>::max();
@@ -1670,8 +1666,7 @@ rd::Grid *rd_grid_alloc_GRDECL_kw(size_t nx, size_t ny, size_t nz,
     rd::KW *gridunit_kw = NULL;
     return alloc_GRDECL_kw__(NULL, FILEHEAD_SINGLE_POROSITY, apply_mapaxes,
                              gridhead_kw.get(), zcorn_kw, coord_kw, gridunit_kw,
-                             mapaxes_kw, NULL, actnum_kw)
-        .release();
+                             mapaxes_kw, NULL, actnum_kw);
 }
 
 static void init_cell_nnc_info(rd::Grid *rd_grid, size_t global_index) {

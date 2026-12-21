@@ -46,10 +46,12 @@ PYBIND11_MODULE(_grid, m) {
         [](size_t nx, size_t ny, size_t nz, py::handle zcorn, py::handle coord,
            std::optional<py::handle> actnum,
            std::optional<py::handle> mapaxes) {
-            return to_capsule(rd_grid_alloc_GRDECL_kw(
-                nx, ny, nz, from_cwrap<rd::KW>(zcorn),
-                from_cwrap<rd::KW>(coord), from_cwrap<rd::KW>(actnum),
-                from_cwrap<rd::KW>(mapaxes)));
+            return to_capsule(rd::Grid::read_grdecl(nx, ny, nz,
+                                                    from_cwrap<rd::KW>(zcorn),
+                                                    from_cwrap<rd::KW>(coord),
+                                                    from_cwrap<rd::KW>(actnum),
+                                                    from_cwrap<rd::KW>(mapaxes))
+                                  .release());
         },
         py::return_value_policy::reference);
     m.def(
