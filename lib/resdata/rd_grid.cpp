@@ -505,8 +505,6 @@ struct rd::Cell {
     std::optional<size_t> active_index
         [2]; /* [0]: The active matrix index; [1]: the active fracture index.
                 nullopt when the cell is not active. */
-    std::optional<size_t>
-        host_cell; /* the global index of the host cell for an lgr cell, std::nullopt for normal cells. */
     std::optional<int>
         coarse_group; /* The number of the coarse group holding this cell, empty for non-coarsened cells. */
     int cell_flags;
@@ -516,8 +514,7 @@ struct rd::Cell {
         necessarily accessed beyond this constructor. In general not all cells
         will have a coords/corners section in the grid file. */
     explicit Cell(bool init_valid)
-        : active(CELL_NOT_ACTIVE), host_cell(std::nullopt),
-          coarse_group(std::nullopt),
+        : active(CELL_NOT_ACTIVE), coarse_group(std::nullopt),
           cell_flags(init_valid ? CELL_FLAG_VALID : 0) {}
 
     /** A valid regular cell with its lowest corner at offset, spanned by
@@ -563,7 +560,7 @@ struct rd::Cell {
         if (active != other.active ||
             active_index[0] != other.active_index[0] ||
             active_index[1] != other.active_index[1] ||
-            coarse_group != other.coarse_group || host_cell != other.host_cell)
+            coarse_group != other.coarse_group)
             return false;
 
         for (int i = 0; i < 8; i++)
@@ -574,7 +571,8 @@ struct rd::Cell {
                rd::NNCInfo::equal(nnc_info.get(), other.nnc_info.get());
     }
 
-    void dump_ascii(size_t i, size_t j, size_t k, FILE *stream,
+    void dump_ascii(size_t i, size_t j, size_t k,
+                    std::optional<size_t> host_cell, FILE *stream,
                     const double *offset) {
         fprintf(
             stream,
@@ -604,6 +602,7 @@ struct rd::Cell {
                      const double *unit_x, const double *unit_y,
                      bool fracture_cell, int coords_size, size_t i, size_t j,
                      size_t k, size_t global_index,
+                     std::optional<size_t> host_cell,
                      const std::unique_ptr<rd::KW> &coords_kw,
                      const std::unique_ptr<rd::KW> &corners_kw,
                      ERT::FortIO &fortio) const {
@@ -1001,10 +1000,7 @@ void rd::Grid::set_cell_GRID(int coords_size, const int *coords,
             break;
         case 7:
             cell.active += coords[4] * active_value;
-            if (coords[5] > 0)
-                cell.host_cell = static_cast<size_t>(coords[5] - 1);
-            else
-                cell.host_cell = std::nullopt;
+            this->set_hostnum(global_index, coords[5]);
             if (coords[6] > 0) {
                 cell.coarse_group = coords[6] - 1;
                 this->coarsening_active = true;
@@ -1353,6 +1349,11 @@ rd::Grid *rd::Grid::add_lgr(rd_grid_ptr lgr_grid) {
     return ptr;
 }
 
+void rd::Grid::set_hostnum(size_t global_index, int value) {
+    this->check_cell_index(global_index);
+    set_at(this->hostnum, global_index, std::max(value, 0));
+}
+
 void rd::Grid::set_cell_lgr(size_t global_index, const rd::Grid *lgr_grid) {
     this->check_cell_index(global_index);
     set_at(this->cell_lgrs, global_index, lgr_grid);
@@ -1373,17 +1374,16 @@ void rd::Grid::install_lgr_EGRID(rd::Grid *lgr_grid, const int *hostnum) {
             throw std::invalid_argument(fmt::format(
                 "HOSTNUM: host cell must be positive, got {}", hostnum[i]));
         const size_t host_index = static_cast<size_t>(hostnum[i] - 1);
-        rd::Cell &lgr_cell = lgr_grid->cells.at(i);
         this->set_cell_lgr(host_index, lgr_grid);
-        lgr_cell.host_cell = host_index;
+        lgr_grid->set_hostnum(i, hostnum[i]);
     }
     this->install_lgr_common(lgr_grid);
 }
 
 /** similar to rd_grid_install_lgr_egrid for grid based instances. */
 void rd::Grid::install_lgr_GRID(rd::Grid *lgr_grid) {
-    for (const rd::Cell &lgr_cell : lgr_grid->cells) {
-        const size_t host_index = lgr_cell.host_cell.value();
+    for (size_t i = 0; i < lgr_grid->size; i++) {
+        const size_t host_index = lgr_grid->get_host_cell(i).value();
         this->set_cell_lgr(host_index, lgr_grid);
     }
     this->install_lgr_common(lgr_grid);
@@ -2273,7 +2273,8 @@ bool rd::Grid::compare_cells(rd::Grid *g2, bool include_nnc, bool verbose) {
         rd::Cell &c1 = this->cells.at(g);
         rd::Cell &c2 = g2->cells.at(g);
 
-        if (!c1.compare(c2, include_nnc)) {
+        if (!c1.compare(c2, include_nnc) ||
+            this->get_host_cell(g) != g2->get_host_cell(g)) {
             if (verbose) {
                 const auto [i, j, k] = this->get_ijk1(g);
 
@@ -2284,10 +2285,10 @@ bool rd::Grid::compare_cells(rd::Grid *g2, bool include_nnc, bool verbose) {
                        c1.get_volume());
                 printf("-------------------------------------------------------"
                        "----------\n");
-                c1.dump_ascii(i, j, k, stdout, NULL);
+                c1.dump_ascii(i, j, k, this->get_host_cell(g), stdout, NULL);
                 printf("-------------------------------------------------------"
                        "----------\n");
-                c2.dump_ascii(i, j, k, stdout, NULL);
+                c2.dump_ascii(i, j, k, g2->get_host_cell(g), stdout, NULL);
                 printf("-------------------------------------------------------"
                        "----------\n");
             }
@@ -3048,10 +3049,10 @@ std::vector<double> rd::Grid::get_column_property(const rd::KW *rd_kw, size_t i,
 
 bool rd::Grid::test_lgr_consistency2(const rd::Grid *child) const {
     bool consistent = true;
-    for (const auto &child_cell : child->cells) {
-        if (child_cell.host_cell.has_value()) {
-            const rd::Grid *child_test =
-                this->get_cell_lgr1(child_cell.host_cell.value());
+    for (size_t i = 0; i < child->size; i++) {
+        const auto host_cell = child->get_host_cell(i);
+        if (host_cell.has_value()) {
+            const rd::Grid *child_test = this->get_cell_lgr1(host_cell.value());
             if (child != child_test) {
                 fprintf(stderr,
                         "Child parent mapping failure : ptr difference.\n");
@@ -3198,8 +3199,9 @@ void rd::Grid::fwrite_GRID__(int coords_size, ERT::FortIO &fortio,
 
                 cell.fwrite_GRID(this->mapaxes_enabled, this->origo,
                                  this->unit_x, this->unit_y, false, coords_size,
-                                 i, j, k, global_index, coords_kw, corners_kw,
-                                 fortio);
+                                 i, j, k, global_index,
+                                 this->get_host_cell(global_index), coords_kw,
+                                 corners_kw, fortio);
             }
         }
     }
@@ -3215,6 +3217,7 @@ void rd::Grid::fwrite_GRID__(int coords_size, ERT::FortIO &fortio,
                     cell.fwrite_GRID(this->mapaxes_enabled, this->origo,
                                      this->unit_x, this->unit_y, true,
                                      coords_size, i, j, k, global_index,
+                                     this->get_host_cell(global_index),
                                      coords_kw, corners_kw, fortio);
                 }
             }
@@ -3551,12 +3554,13 @@ std::unique_ptr<rd::KW> rd::Grid::alloc_hostnum_kw() const {
         throw std::out_of_range(
             "Size of grid overflowed max size of HOSTNUM keyword");
 
-    std::vector<int> hostnum(this->size);
-    for (size_t i = 0; i < this->size; i++) {
-        const rd::Cell &cell = this->cells.at(i);
-        hostnum[i] = cell.host_cell ? static_cast<int>(*cell.host_cell + 1) : 0;
-    }
-    return std::make_unique<rd::KW>(HOSTNUM_KW, hostnum);
+    if (this->hostnum.empty())
+        return nullptr;
+
+    std::vector<int> values = this->hostnum;
+    if (values.size() < this->size)
+        values.resize(this->size);
+    return std::make_unique<rd::KW>(HOSTNUM_KW, values);
 }
 
 std::unique_ptr<rd::KW> rd::Grid::alloc_corsnum_kw() const {
@@ -3650,8 +3654,10 @@ void rd::Grid::fwrite_EGRID__(ERT::FortIO &fortio, UnitSystem output_unit) {
         zcorn_kw->fwrite(fortio);
     }
     this->alloc_actnum_kw()->fwrite(fortio);
-    if (is_lgr)
-        this->alloc_hostnum_kw()->fwrite(fortio);
+    if (is_lgr) {
+        if (auto hostnum_kw = this->alloc_hostnum_kw())
+            hostnum_kw->fwrite(fortio);
+    }
     if (this->coarsening_active)
         this->alloc_corsnum_kw()->fwrite(fortio);
 
