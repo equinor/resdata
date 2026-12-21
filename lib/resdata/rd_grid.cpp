@@ -361,14 +361,14 @@ namespace fs = std::filesystem;
         if (!nnc_info)
             continue;
 
-        for (int lgr_index = 0; lgr_index < nnc_info_get_size(nnc_info);
+        for (int lgr_index = 0; lgr_index < nnc_info->get_size();
              lgr_index++) {
             nnc_vector_type *nnc_vector =
-                nnc_info_iget_vector(nnc_info, lgr_index);
-            size_t lgr_nr = nnc_vector_get_lgr_nr(nnc_vector);
-            if (lgr_nr != nnc_info_get_lgr_nr(nnc_info)) {
+                nnc_info->iget_vector(lgr_index);
+            size_t lgr_nr = nnc_vector->get_lgr_nr();
+            if (lgr_nr != nnc_info->get_lgr_nr()) {
                 auto nnc_list =
-                    nnc_vector_get_nnc_index_list(nnc_vector);
+                    nnc_vector->get_nnc_index_list();
                 for (size_t j = 0; j < nnc_list.size(); j++)
                     printf("Cell[%d] -> %d  in lgr:%d/%s \n", cell_index,
                            nnc_list[j], lgr_nr,
@@ -563,7 +563,7 @@ struct rd::Cell {
                 return false;
 
         return !include_nnc ||
-               nnc_info_equal(nnc_info.get(), other.nnc_info.get());
+               rd::NNCInfo::equal(nnc_info.get(), other.nnc_info.get());
     }
 
     void dump_ascii(size_t i, size_t j, size_t k, FILE *stream,
@@ -1667,8 +1667,7 @@ void rd::Grid::add_self_nnc(size_t cell_index1, size_t cell_index2,
                             size_t nnc_index) {
     const rd::Cell &grid_cell = this->cells.at(cell_index1);
     init_cell_nnc_info(this, cell_index1);
-    nnc_info_add_nnc(grid_cell.nnc_info.get(), this->lgr_nr, cell_index2,
-                     nnc_index);
+    grid_cell.nnc_info->add_nnc(this->lgr_nr, cell_index2, nnc_index);
 }
 
 /** This function populates nnc_info for cells with non neighbour
@@ -1723,8 +1722,8 @@ static void init_nnc_cells(rd::Grid *grid1, rd::Grid *grid2,
 
         const rd::Cell &grid1_cell = grid1->cells.at(grid1_cell_index);
         init_cell_nnc_info(grid1, grid1_cell_index);
-        nnc_info_add_nnc(grid1_cell.nnc_info.get(), grid2->lgr_nr,
-                         grid2_cell_index, nnc_index);
+        grid1_cell.nnc_info->add_nnc(grid2->lgr_nr, grid2_cell_index,
+                                     nnc_index);
     }
 }
 
@@ -2278,7 +2277,7 @@ static bool compare_cells(rd::Grid *g1, rd::Grid *g2, bool include_nnc,
                 printf("Difference in cell: %zu : %zu,%zu,%zu  nnc_equal:%d "
                        "Volume:%g \n",
                        g, i, j, k,
-                       nnc_info_equal(c1.nnc_info.get(), c2.nnc_info.get()),
+                       rd::NNCInfo::equal(c1.nnc_info.get(), c2.nnc_info.get()),
                        c1.get_volume());
                 printf("-------------------------------------------------------"
                        "----------\n");
@@ -3578,22 +3577,19 @@ static void fwrite_self_nnc(const rd::Grid *grid, ERT::FortIO &fortio) {
         const rd::Cell &cell = grid->cells.at(g);
         auto &nnc_info = cell.nnc_info;
         if (nnc_info) {
-            const nnc_vector_type *nnc_vector =
-                nnc_info_get_self_vector(nnc_info.get());
+            const nnc_vector_type *nnc_vector = nnc_info->get_self_vector();
             if (!nnc_vector)
                 continue;
-            for (size_t i = 0; i < nnc_vector_get_size(nnc_vector); i++) {
-                const size_t nnc_index =
-                    nnc_vector_iget_nnc_index(nnc_vector, i);
+            for (size_t i = 0; i < nnc_vector->get_size(); i++) {
+                const size_t nnc_index = nnc_vector->iget_nnc_index(i);
 
                 if (nnc_index >= g1.size()) {
                     g1.resize(nnc_index + 1, default_index);
                     g2.resize(nnc_index + 1, default_index);
                 }
                 g1[nnc_index] = checked_int(g + 1, "NNC cell number");
-                g2[nnc_index] =
-                    checked_int(nnc_vector_iget_grid_index(nnc_vector, i) + 1,
-                                "NNC cell number");
+                g2[nnc_index] = checked_int(nnc_vector->iget_grid_index(i) + 1,
+                                            "NNC cell number");
             }
         }
     }

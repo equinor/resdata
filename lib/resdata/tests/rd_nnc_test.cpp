@@ -53,8 +53,8 @@ void test_scan(const char *grid_filename) {
                                 lgr->get_cell_nnc_info1(
                                     static_cast<size_t>(g1));
                             const std::vector<size_t> &index_list =
-                                nnc_vector_get_grid_index_list(
-                                    nnc_info_get_vector(nnc_info, lgr_nr));
+                                nnc_info->get_vector(lgr_nr)
+                                    ->get_grid_index_list();
                             test_assert_not_NULL(nnc_info);
                             test_assert_true(contains(index_list, g2));
                         }
@@ -80,8 +80,7 @@ void test_scan(const char *grid_filename) {
                     test_assert_not_NULL(nnc_info);
                     {
                         const std::vector<size_t> &index_list =
-                            nnc_vector_get_grid_index_list(
-                                nnc_info_get_vector(nnc_info, lgr_nr));
+                            nnc_info->get_vector(lgr_nr)->get_grid_index_list();
                         test_assert_true(contains(index_list, l));
                     }
                 }
@@ -107,8 +106,7 @@ void test_scan(const char *grid_filename) {
                     const nnc_info_type *nnc_info =
                         lgr1->get_cell_nnc_info1(static_cast<size_t>(g1));
                     const std::vector<size_t> &index_list =
-                        nnc_vector_get_grid_index_list(
-                            nnc_info_get_vector(nnc_info, lgr_nr2));
+                        nnc_info->get_vector(lgr_nr2)->get_grid_index_list();
                     test_assert_not_NULL(nnc_info);
                     test_assert_true(contains(index_list, g2));
                 }

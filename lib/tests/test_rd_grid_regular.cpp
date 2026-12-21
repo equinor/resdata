@@ -396,41 +396,39 @@ TEST_CASE("Test utility functions on a regular grid", "[unittest]") {
 
             auto nnc_info = grid->get_cell_nnc_info1(0);
             REQUIRE(nnc_info != nullptr);
-            REQUIRE(nnc_info_get_size(nnc_info) == 1);
+            REQUIRE(nnc_info->get_size() == 1);
 
-            auto nnc_vector = nnc_info_get_self_vector(nnc_info);
+            auto nnc_vector = nnc_info->get_self_vector();
             REQUIRE(nnc_vector != nullptr);
-            REQUIRE(nnc_vector_get_size(nnc_vector) == 1);
-            REQUIRE(nnc_vector_iget_grid_index(nnc_vector, 0) == 1);
-            REQUIRE(nnc_vector_iget_nnc_index(nnc_vector, 0) == 0);
+            REQUIRE(nnc_vector->get_size() == 1);
+            REQUIRE(nnc_vector->iget_grid_index(0) == 1);
+            REQUIRE(nnc_vector->iget_nnc_index(0) == 0);
 
-            REQUIRE(nnc_info_get_lgr_nr(nnc_info) == 0);
-            REQUIRE(nnc_vector_get_lgr_nr(nnc_vector) == 0);
+            REQUIRE(nnc_info->get_lgr_nr() == 0);
+            REQUIRE(nnc_vector->get_lgr_nr() == 0);
 
             grid->add_self_nnc(0, 2, 1);
             grid->add_self_nnc(0, 3, 2);
 
             nnc_info = grid->get_cell_nnc_info1(0);
             REQUIRE(nnc_info != nullptr);
-            nnc_vector = nnc_info_get_self_vector(nnc_info);
-            REQUIRE(nnc_vector_get_size(nnc_vector) == 3);
+            nnc_vector = nnc_info->get_self_vector();
+            REQUIRE(nnc_vector->get_size() == 3);
 
-            REQUIRE(nnc_vector_iget_grid_index(nnc_vector, 0) == 1);
-            REQUIRE(nnc_vector_iget_nnc_index(nnc_vector, 0) == 0);
-            REQUIRE(nnc_vector_iget_grid_index(nnc_vector, 1) == 2);
-            REQUIRE(nnc_vector_iget_nnc_index(nnc_vector, 1) == 1);
-            REQUIRE(nnc_vector_iget_grid_index(nnc_vector, 2) == 3);
-            REQUIRE(nnc_vector_iget_nnc_index(nnc_vector, 2) == 2);
+            REQUIRE(nnc_vector->iget_grid_index(0) == 1);
+            REQUIRE(nnc_vector->iget_nnc_index(0) == 0);
+            REQUIRE(nnc_vector->iget_grid_index(1) == 2);
+            REQUIRE(nnc_vector->iget_nnc_index(1) == 1);
+            REQUIRE(nnc_vector->iget_grid_index(2) == 3);
+            REQUIRE(nnc_vector->iget_nnc_index(2) == 2);
 
-            const auto &grid_index_list =
-                nnc_vector_get_grid_index_list(nnc_vector);
+            const auto &grid_index_list = nnc_vector->get_grid_index_list();
             REQUIRE(grid_index_list.size() == 3);
             REQUIRE(grid_index_list[0] == 1);
             REQUIRE(grid_index_list[1] == 2);
             REQUIRE(grid_index_list[2] == 3);
 
-            const auto &nnc_index_list =
-                nnc_vector_get_nnc_index_list(nnc_vector);
+            const auto &nnc_index_list = nnc_vector->get_nnc_index_list();
             REQUIRE(nnc_index_list.size() == 3);
             REQUIRE(nnc_index_list[0] == 0);
             REQUIRE(nnc_index_list[1] == 1);
@@ -442,10 +440,10 @@ TEST_CASE("Test utility functions on a regular grid", "[unittest]") {
             auto nnc_info_cell1 = grid->get_cell_nnc_info1(1);
             REQUIRE(nnc_info_cell1 != nullptr);
 
-            auto nnc_vector_cell1 = nnc_info_get_self_vector(nnc_info_cell1);
-            REQUIRE(nnc_vector_get_size(nnc_vector_cell1) == 2);
-            REQUIRE(nnc_vector_iget_grid_index(nnc_vector_cell1, 0) == 3);
-            REQUIRE(nnc_vector_iget_grid_index(nnc_vector_cell1, 1) == 5);
+            auto nnc_vector_cell1 = nnc_info_cell1->get_self_vector();
+            REQUIRE(nnc_vector_cell1->get_size() == 2);
+            REQUIRE(nnc_vector_cell1->iget_grid_index(0) == 3);
+            REQUIRE(nnc_vector_cell1->iget_grid_index(1) == 5);
 
             // cells without NNCs return nullptr
             REQUIRE(grid->get_cell_nnc_info1(4) == nullptr);
@@ -459,9 +457,9 @@ TEST_CASE("Test utility functions on a regular grid", "[unittest]") {
             auto nnc_info_orig = grid->get_cell_nnc_info1(0);
             REQUIRE(nnc_info_orig != nullptr);
 
-            REQUIRE(nnc_info_equal(nnc_info_orig, nnc_info_orig));
-            REQUIRE(!nnc_info_equal(nnc_info_orig, nullptr));
-            REQUIRE(!nnc_info_equal(nullptr, nnc_info_orig));
+            REQUIRE(rd::NNCInfo::equal(nnc_info_orig, nnc_info_orig));
+            REQUIRE(!rd::NNCInfo::equal(nnc_info_orig, nullptr));
+            REQUIRE(!rd::NNCInfo::equal(nullptr, nnc_info_orig));
         }
 
         SECTION("NNC with inactive cells") {
@@ -469,10 +467,10 @@ TEST_CASE("Test utility functions on a regular grid", "[unittest]") {
             grid->add_self_nnc(3, 4, 0);
 
             auto nnc_info = grid->get_cell_nnc_info1(3);
-            auto nnc_vector = nnc_info_get_self_vector(nnc_info);
+            auto nnc_vector = nnc_info->get_self_vector();
 
-            REQUIRE(nnc_vector_get_size(nnc_vector) == 1);
-            REQUIRE(nnc_vector_iget_grid_index(nnc_vector, 0) == 4);
+            REQUIRE(nnc_vector->get_size() == 1);
+            REQUIRE(nnc_vector->iget_grid_index(0) == 4);
 
             // Verify the inactive cell can also have NNC info
             grid->add_self_nnc(4, 5, 1);
