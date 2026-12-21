@@ -426,12 +426,7 @@ public:
 
     bool test_lgr_consistency() const;
 
-    /** The construction with rd_grid_fwrite_EGRID() and
-        rd_grid_fwrite_EGRID2() is an attempt to create API stability. New
-        code should use the rd_grid_fwrite_EGRID2() function. */
-    void fwrite_EGRID(const char *filename, bool output_metric);
-
-    void fwrite_EGRID2(const char *filename, UnitSystem output_unit);
+    void fwrite_EGRID(const char *filename, UnitSystem output_unit);
 
     void fwrite_GRID2(const char *filename, UnitSystem output_unit) const;
 

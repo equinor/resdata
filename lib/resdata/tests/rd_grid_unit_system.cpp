@@ -10,7 +10,7 @@
 
 void test_EGRID(const char *filename, UnitSystem unit_system) {
     rd_grid_ptr grid = make_rectangular_grid(4, 4, 2, 1, 1, 1, NULL);
-    grid->fwrite_EGRID2(filename, unit_system);
+    grid->fwrite_EGRID(filename, unit_system);
 
     rd_grid_ptr grid2 = rd::Grid::read(filename);
     test_assert_true(grid2->get_unit_system() == unit_system);

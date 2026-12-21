@@ -3831,7 +3831,7 @@ static void fwrite_EGRID__(rd::Grid *grid, ERT::FortIO &fortio,
     fwrite_self_nnc(grid, fortio);
 }
 
-void rd::Grid::fwrite_EGRID2(const char *filename, UnitSystem output_unit) {
+void rd::Grid::fwrite_EGRID(const char *filename, UnitSystem output_unit) {
     bool fmt_file = false;
     {
         bool is_fmt;
@@ -3845,15 +3845,6 @@ void rd::Grid::fwrite_EGRID2(const char *filename, UnitSystem output_unit) {
     for (const auto &igrid : this->LGR_list) {
         fwrite_EGRID__(igrid.get(), fortio, output_unit);
     }
-}
-
-void rd::Grid::fwrite_EGRID(const char *filename, bool output_metric) {
-    auto output_unit = UnitSystem::METRIC;
-
-    if (!output_metric)
-        output_unit = UnitSystem::FIELD;
-
-    this->fwrite_EGRID2(filename, output_unit);
 }
 
 bool rd::Grid::dual_grid() const {

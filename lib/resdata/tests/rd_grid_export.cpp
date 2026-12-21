@@ -61,7 +61,7 @@ int main(int argc, char **argv) {
         if (argc == 1) {
             rd_grid_ptr grid = make_rectangular_grid(4, 4, 2, 1, 1, 1, NULL);
             grid_file = test_grid;
-            grid->fwrite_EGRID(grid_file, true);
+            grid->fwrite_EGRID(grid_file, UnitSystem::METRIC);
         } else
             grid_file = argv[1];
 

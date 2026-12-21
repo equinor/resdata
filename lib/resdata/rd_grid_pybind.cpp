@@ -257,7 +257,7 @@ PYBIND11_MODULE(_grid, m) {
     });
     m.def("_fwrite_EGRID2", [](py::handle self, std::string filename,
                                UnitSystem rd_unit) {
-        from_cwrap<rd::Grid>(self)->fwrite_EGRID2(filename.c_str(), rd_unit);
+        from_cwrap<rd::Grid>(self)->fwrite_EGRID(filename.c_str(), rd_unit);
     });
     m.def("_equal", [](py::handle self, py::handle other, bool include_lgr,
                        bool include_nnc, bool verbose) {
