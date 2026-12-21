@@ -3847,13 +3847,6 @@ void rd::Grid::fwrite_EGRID(const char *filename, UnitSystem output_unit) {
     }
 }
 
-bool rd::Grid::dual_grid() const {
-    if (this->dualp_flag == FILEHEAD_SINGLE_POROSITY)
-        return false;
-    else
-        return true;
-}
-
 static std::unique_ptr<rd::KW> alloc_volume_kw_active(const rd::Grid *grid) {
     const size_t size = grid->get_active_size();
     std::vector<double> volume(size);
