@@ -29,6 +29,7 @@ add_library(
   resdata/rd_sum.cpp
   resdata/rd_sum_vector.cpp
   resdata/rd_grid.cpp
+  resdata/cell_contains.cpp
   resdata/rd_coarse_cell.cpp
   resdata/rd_box.cpp
   resdata/rd_file.cpp
