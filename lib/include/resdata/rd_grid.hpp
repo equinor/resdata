@@ -213,7 +213,9 @@ public:
 
     double get_cell_dz1(size_t global_index) const;
 
-    double get_cell_thickness1(size_t global_index) const;
+    double get_cell_thickness1(size_t global_index) const {
+        return this->get_cell_dz1(global_index);
+    }
 
     void get_distance(size_t global_index1, size_t global_index2, double *dx,
                       double *dy, double *dz);
@@ -225,7 +227,9 @@ public:
 
     double get_cell_volume1(size_t global_index) const;
 
-    double get_cell_volume1A(size_t active_index) const;
+    double get_cell_volume1A(size_t active_index) const {
+        return this->get_cell_volume1(this->get_global_index1A(active_index));
+    }
 
     /** This function will find the global index of the cell containing the
         world coordinates (x,y,z), if no cell can be found the function
@@ -259,27 +263,43 @@ public:
         (i,j,k ) are zero offset.
 
         Returns nullopt if the cell is not active. */
-    std::optional<size_t> get_active_index3(size_t i, size_t j, size_t k) const;
+    std::optional<size_t> get_active_index3(size_t i, size_t j,
+                                            size_t k) const {
+        return this->get_active_index1(this->get_global_index3(i, j, k));
+    }
 
     /** Converts: global_index -> active_index.
 
         Returns nullopt if the cell is not active. */
-    std::optional<size_t> get_active_index1(size_t global_index) const;
+    std::optional<size_t> get_active_index1(size_t global_index) const {
+        return this->index_map.at(global_index);
+    }
 
     /** Converts: global_index -> active_fracture_index.
 
         Returns nullopt if the cell is not an active fracture cell. */
-    std::optional<size_t> get_active_fracture_index1(size_t global_index) const;
+    std::optional<size_t>
+    get_active_fracture_index1(size_t global_index) const {
+        return this->fracture_index_map.empty()
+                   ? std::nullopt
+                   : this->fracture_index_map.at(global_index);
+    }
 
-    bool cell_active3(size_t i, size_t j, size_t k) const;
+    bool cell_active3(size_t i, size_t j, size_t k) const {
+        return this->cell_active1(this->get_global_index3(i, j, k));
+    }
 
-    bool cell_active1(size_t global_index) const;
+    bool cell_active1(size_t global_index) const {
+        return this->index_map.at(global_index).has_value();
+    }
 
     /** Converts: (i,j,k) -> global_index. i,j,k are zero offset. */
     size_t get_global_index3(size_t i, size_t j, size_t k) const;
 
     /** Converts: active_index -> global_index */
-    size_t get_global_index1A(size_t active_index) const;
+    size_t get_global_index1A(size_t active_index) const {
+        return this->inv_index_map.at(active_index);
+    }
 
     /** Converts: active_fracture_index -> global_index.
 
