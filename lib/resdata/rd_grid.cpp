@@ -551,34 +551,19 @@ struct rd::Cell {
     Cell(const Cell &) = delete;
     Cell &operator=(const Cell &) = delete;
 
-    void compare(const Cell &other, bool include_nnc, bool *equal) const {
-        int i;
+    bool compare(const Cell &other, bool include_nnc) const {
+        if (active != other.active ||
+            active_index[0] != other.active_index[0] ||
+            active_index[1] != other.active_index[1] ||
+            coarse_group != other.coarse_group || host_cell != other.host_cell)
+            return false;
 
-        if (active != other.active)
-            *equal = false;
+        for (int i = 0; i < 8; i++)
+            if (!corner_list[i].compare(other.corner_list[i]))
+                return false;
 
-        if (active_index[0] != other.active_index[0])
-            *equal = false;
-
-        if (active_index[1] != other.active_index[1])
-            *equal = false;
-
-        if (coarse_group != other.coarse_group)
-            *equal = false;
-
-        if (host_cell != other.host_cell)
-            *equal = false;
-
-        if (*equal) {
-            for (i = 0; i < 8; i++)
-                if (!corner_list[i].compare(other.corner_list[i]))
-                    *equal = false;
-        }
-
-        if (include_nnc) {
-            if (*equal)
-                *equal = nnc_info_equal(nnc_info.get(), other.nnc_info.get());
-        }
+        return !include_nnc ||
+               nnc_info_equal(nnc_info.get(), other.nnc_info.get());
     }
 
     void dump_ascii(size_t i, size_t j, size_t k, FILE *stream,
@@ -2286,12 +2271,10 @@ static bool compare_cells(rd::Grid *g1, rd::Grid *g2, bool include_nnc,
                           bool verbose) {
     bool equal = true;
     for (size_t g = 0; g < g1->size; g++) {
-        bool this_equal = true;
         rd::Cell &c1 = g1->cells.at(g);
         rd::Cell &c2 = g2->cells.at(g);
-        c1.compare(c2, include_nnc, &this_equal);
 
-        if (!this_equal) {
+        if (!c1.compare(c2, include_nnc)) {
             if (verbose) {
                 size_t i, j, k;
                 g1->get_ijk1(g, &i, &j, &k);
