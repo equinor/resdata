@@ -299,7 +299,7 @@ public:
     std::optional<size_t>
     get_global_index1F(size_t active_fracture_index) const;
 
-    const nnc_info_type *get_cell_nnc_info1(size_t global_index) const;
+    nnc_info_type *get_cell_nnc_info1(size_t global_index) const;
 
     /** The method add_self_nnc() will add a NNC connection
         between two cells in the same grid. Observe that there are two
