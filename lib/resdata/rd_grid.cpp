@@ -447,6 +447,43 @@ explicitly if it matters for the case at hand.
 #define METER_TO_FEET_SCALE_FACTOR 3.28084
 #define METER_TO_CM_SCALE_FACTOR 100.0
 
+/** Grid dimensions are size_t in memory but int in files */
+static int checked_int(size_t value, const char *what) {
+    if (value > static_cast<size_t>(std::numeric_limits<int>::max()))
+        throw std::invalid_argument(
+            fmt::format("{} too large to be written as int: {}", what, value));
+    return static_cast<int>(value);
+}
+
+static double C(double *r, int f1, int f2, int f3) {
+    if (f1 == 0) {
+        if (f2 == 0) {
+            if (f3 == 0)
+                return r[0]; // 000
+            else
+                return r[4] - r[0]; // 001
+        } else {
+            if (f3 == 0)
+                return r[2] - r[0]; // 010
+            else
+                return r[6] + r[0] - r[4] - r[2]; // 011
+        }
+    } else {
+        if (f2 == 0) {
+            if (f3 == 0)
+                return r[1] - r[0]; // 100
+            else
+                return r[5] + r[0] - r[4] - r[1]; // 101
+        } else {
+            if (f3 == 0)
+                return r[3] + r[0] - r[2] - r[1]; // 110
+            else
+                return r[7] + r[4] + r[2] + r[1] - r[6] - r[5] - r[3] -
+                       r[0]; // 111
+        }
+    }
+}
+
 struct rd::Cell {
     rd::Point center{};
     rd::Point corner_list[8]{};
@@ -513,322 +550,282 @@ struct rd::Cell {
 
     Cell(const Cell &) = delete;
     Cell &operator=(const Cell &) = delete;
+
+    void compare(const Cell &other, bool include_nnc, bool *equal) const {
+        int i;
+
+        if (active != other.active)
+            *equal = false;
+
+        if (active_index[0] != other.active_index[0])
+            *equal = false;
+
+        if (active_index[1] != other.active_index[1])
+            *equal = false;
+
+        if (coarse_group != other.coarse_group)
+            *equal = false;
+
+        if (host_cell != other.host_cell)
+            *equal = false;
+
+        if (*equal) {
+            for (i = 0; i < 8; i++)
+                if (!corner_list[i].compare(other.corner_list[i]))
+                    *equal = false;
+        }
+
+        if (include_nnc) {
+            if (*equal)
+                *equal = nnc_info_equal(nnc_info.get(), other.nnc_info.get());
+        }
+    }
+
+    void dump_ascii(size_t i, size_t j, size_t k, FILE *stream,
+                    const double *offset) {
+        fprintf(
+            stream,
+            "Cell: i:%3zu  j:%3zu    k:%3zu   host_cell:%ld  CoarseGroup:%4d "
+            "active_nr:%6ld  active:%d \nCorners:\n",
+            i, j, k, host_cell ? static_cast<long>(*host_cell) : -1L,
+            coarse_group ? *coarse_group : -1,
+            active_index[MATRIX_INDEX]
+                ? static_cast<long>(*active_index[MATRIX_INDEX])
+                : -1L,
+            active);
+
+        assert_center();
+        fprintf(stream, "Center   : ");
+        center.dump_ascii(stream, offset);
+        fprintf(stream, "\n");
+
+        for (int l = 0; l < 8; l++) {
+            fprintf(stream, "Corner %d : ", l);
+            corner_list[l].dump_ascii(stream, offset);
+            fprintf(stream, "\n");
+        }
+        fprintf(stream, "\n");
+    }
+
+    void fwrite_GRID(const rd::Grid *grid, bool fracture_cell, int coords_size,
+                     size_t i, size_t j, size_t k, size_t global_index,
+                     const std::unique_ptr<rd::KW> &coords_kw,
+                     const std::unique_ptr<rd::KW> &corners_kw,
+                     ERT::FortIO &fortio) const {
+        coords_kw->at<int>(0) = checked_int(i + 1, "i");
+        coords_kw->at<int>(1) = checked_int(j + 1, "j");
+        coords_kw->at<int>(2) = checked_int(k + 1, "k");
+        coords_kw->at<int>(3) = checked_int(global_index + 1, "global_index");
+
+        coords_kw->at<int>(4) = 0;
+        if (fracture_cell) {
+            if (active & CELL_ACTIVE_FRACTURE)
+                coords_kw->at<int>(4) = 1;
+        } else {
+            if (active & CELL_ACTIVE_MATRIX)
+                coords_kw->at<int>(4) = 1;
+        }
+
+        if (coords_size == 7) {
+            coords_kw->at<int>(5) =
+                host_cell ? static_cast<int>(*host_cell + 1) : 0;
+            coords_kw->at<int>(6) = coarse_group ? *coarse_group + 1 : 0;
+        }
+
+        coords_kw->fwrite(fortio);
+        {
+            std::vector<float> &corners = corners_kw->get_vector<float>();
+            rd::Point point;
+
+            for (size_t c = 0; c < 8; c++) {
+                point.copy_values(corner_list[c]);
+                if (grid->mapaxes_enabled)
+                    point.mapaxes_invtransform(grid->origo, grid->unit_x,
+                                               grid->unit_y);
+
+                corners[3 * c] = static_cast<float>(point.x);
+                corners[3 * c + 1] = static_cast<float>(point.y);
+                corners[3 * c + 2] = static_cast<float>(point.z);
+            }
+        }
+        corners_kw->fwrite(fortio);
+    }
+
+    double min_z() const {
+        const auto &c = corner_list;
+        return std::min({c[0].z, c[1].z, c[2].z, c[3].z});
+    }
+
+    double max_z() const {
+        const auto &c = corner_list;
+        return std::max({c[4].z, c[5].z, c[6].z, c[7].z});
+    }
+
+    /** the grid can be rotated so that it is not safe to consider only one
+        plane for the x/y min/max. */
+
+    double min_x() const {
+        const auto &c = corner_list;
+        return std::min(
+            {c[0].x, c[1].x, c[2].x, c[3].x, c[4].x, c[5].x, c[6].x, c[7].x});
+    }
+
+    double max_x() const {
+        const auto &c = corner_list;
+        return std::max(
+            {c[0].x, c[1].x, c[2].x, c[3].x, c[4].x, c[5].x, c[6].x, c[7].x});
+    }
+
+    double min_y() const {
+        const auto &c = corner_list;
+        return std::min(
+            {c[0].y, c[1].y, c[2].y, c[3].y, c[4].y, c[5].y, c[6].y, c[7].y});
+    }
+
+    double max_y() const {
+        const auto &c = corner_list;
+        return std::max(
+            {c[0].y, c[1].y, c[2].y, c[3].y, c[4].y, c[5].y, c[6].y, c[7].y});
+    }
+
+    /** The problem is that some grids have invalid cells. Typically
+        the cells accomodating numerical aquifers are located at an utm
+        position (0,0).
+
+        Cells which have some pillars located in (0,0) and some cells
+        located among the rest of the grid become completely warped - with
+        insane volumes, parts of the reservoir volume doubly covered, and
+        so on.
+
+        To keep these cells out of the real-world (i.e. involving utm
+        coordinates) computations they are marked as 'tainted' in this
+        function. The tainting procedure is completely heuristic, and
+        probably wrong.
+
+        --------------
+
+        There is second heuristic which marks cells as invalid. In some
+        cases (which ??) cells outside the area of interest are just set to
+        have all four corner at the same arbitrary depth; these cells are
+        inactive and do not affect flow simulations - however the arbitrary
+        location of the cells warps visualisation of normal inactive cells
+        completely. We therefore try to invalidate such cells here. The
+        algorithm used is the same as used for RMS; however RMS will mark
+        the cells as inactive - whereas we mark already inactive cells as
+        invalid.
+
+        It is very important that this mechanism is NOT used to set cells
+        to inactive; as that will break completely when it comes to
+        e.g. data like PRESSURE and SWAT which are defined as a number of
+        active elements. */
+
+    void taint_cell() {
+        for (auto &p : corner_list) {
+            if ((p.x == 0) && (p.y == 0)) {
+                SET_CELL_FLAG(this, CELL_FLAG_TAINTED);
+                break;
+            }
+        }
+
+        // Second heuristic to invalidate cells.
+        if (active == CELL_NOT_ACTIVE) {
+            if (!GET_CELL_FLAG(this, CELL_FLAG_TAINTED)) {
+                const rd::Point p0 = corner_list[0];
+                int cell_index = 1;
+                while (true) {
+                    const rd::Point pi = corner_list[cell_index];
+                    if (pi.z != p0.z)
+                        // There is a difference - the cell is certainly valid.
+                        break;
+                    else {
+                        cell_index++;
+                        if (cell_index == 8) {
+                            // They have all been at the same height up until now;
+                            // the cell is marked as invalid.
+                            SET_CELL_FLAG(this, CELL_FLAG_TAINTED);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    int get_twist() const {
+        int twist_count = 0;
+
+        for (int c = 0; c < 4; c++) {
+            const rd::Point *p1 = &corner_list[c];
+            const rd::Point *p2 = &corner_list[c + 4];
+            if ((p2->z - p1->z) < 0)
+                twist_count += 1;
+        }
+        return twist_count;
+    }
+
+    void set_center() {
+        center.set(0, 0, 0);
+        for (auto &c : corner_list)
+            center += c;
+        center *= 1.0 / 8.0;
+
+        SET_CELL_FLAG(this, CELL_FLAG_CENTER);
+    }
+
+    void assert_center() {
+        if (!GET_CELL_FLAG(this, CELL_FLAG_CENTER))
+            set_center();
+    }
+
+    double get_volume() const {
+        double volume = 0;
+        double X[8];
+        double Y[8];
+        double Z[8];
+        for (int c = 0; c < 8; c++) {
+            X[c] = corner_list[c].x;
+            Y[c] = corner_list[c].y;
+            Z[c] = corner_list[c].z;
+        }
+
+        for (int pb = 0; pb <= 1; pb++)
+            for (int pg = 0; pg <= 1; pg++)
+                for (int qa = 0; qa <= 1; qa++)
+                    for (int qg = 0; qg <= 1; qg++)
+                        for (int ra = 0; ra <= 1; ra++)
+                            for (int rb = 0; rb <= 1; rb++) {
+                                int divisor = (qa + ra + 1) * (pb + rb + 1) *
+                                              (pg + qg + 1);
+                                double dV = C(X, 1, pb, pg) * C(Y, qa, 1, qg) *
+                                                C(Z, ra, rb, 1) -
+                                            C(X, 1, pb, pg) * C(Z, qa, 1, qg) *
+                                                C(Y, ra, rb, 1) -
+                                            C(Y, 1, pb, pg) * C(X, qa, 1, qg) *
+                                                C(Z, ra, rb, 1) +
+                                            C(Y, 1, pb, pg) * C(Z, qa, 1, qg) *
+                                                C(X, ra, rb, 1) +
+                                            C(Z, 1, pb, pg) * C(X, qa, 1, qg) *
+                                                C(Y, ra, rb, 1) -
+                                            C(Z, 1, pb, pg) * C(Y, qa, 1, qg) *
+                                                C(X, ra, rb, 1);
+
+                                volume += dV / divisor;
+                            }
+
+        return fabs(volume);
+    }
 };
 
 rd::Grid::~Grid() = default;
 
 static UnitSystem check_unit_system(const rd::KW *gridunit_kw);
 
-static void rd_cell_compare(const rd::Cell &c1, const rd::Cell &c2,
-                            bool include_nnc, bool *equal) {
-    int i;
-
-    if (c1.active != c2.active)
-        *equal = false;
-
-    if (c1.active_index[0] != c2.active_index[0])
-        *equal = false;
-
-    if (c1.active_index[1] != c2.active_index[1])
-        *equal = false;
-
-    if (c1.coarse_group != c2.coarse_group)
-        *equal = false;
-
-    if (c1.host_cell != c2.host_cell)
-        *equal = false;
-
-    if (*equal) {
-        for (i = 0; i < 8; i++)
-            if (!c1.corner_list[i].compare(c2.corner_list[i]))
-                *equal = false;
-    }
-
-    if (include_nnc) {
-        if (*equal)
-            *equal = nnc_info_equal(c1.nnc_info.get(), c2.nnc_info.get());
-    }
-}
-
-static void rd_cell_assert_center(rd::Cell &cell);
-
-static void rd_cell_dump_ascii(rd::Cell &cell, size_t i, size_t j, size_t k,
-                               FILE *stream, const double *offset) {
-    fprintf(stream,
-            "Cell: i:%3zu  j:%3zu    k:%3zu   host_cell:%ld  CoarseGroup:%4d "
-            "active_nr:%6ld  active:%d \nCorners:\n",
-            i, j, k, cell.host_cell ? static_cast<long>(*cell.host_cell) : -1L,
-            cell.coarse_group ? *cell.coarse_group : -1,
-            cell.active_index[MATRIX_INDEX]
-                ? static_cast<long>(*cell.active_index[MATRIX_INDEX])
-                : -1L,
-            cell.active);
-
-    rd_cell_assert_center(cell);
-    fprintf(stream, "Center   : ");
-    cell.center.dump_ascii(stream, offset);
-    fprintf(stream, "\n");
-
-    for (int l = 0; l < 8; l++) {
-        fprintf(stream, "Corner %d : ", l);
-        cell.corner_list[l].dump_ascii(stream, offset);
-        fprintf(stream, "\n");
-    }
-    fprintf(stream, "\n");
-}
-
-/** Grid dimensions are size_t in memory but int in files */
-static int checked_int(size_t value, const char *what) {
-    if (value > static_cast<size_t>(std::numeric_limits<int>::max()))
-        throw std::invalid_argument(
-            fmt::format("{} too large to be written as int: {}", what, value));
-    return static_cast<int>(value);
-}
-
-static void rd_cell_fwrite_GRID(const rd::Grid *grid, const rd::Cell &cell,
-                                bool fracture_cell, int coords_size, size_t i,
-                                size_t j, size_t k, size_t global_index,
-                                const std::unique_ptr<rd::KW> &coords_kw,
-                                const std::unique_ptr<rd::KW> &corners_kw,
-                                ERT::FortIO &fortio) {
-    coords_kw->at<int>(0) = checked_int(i + 1, "i");
-    coords_kw->at<int>(1) = checked_int(j + 1, "j");
-    coords_kw->at<int>(2) = checked_int(k + 1, "k");
-    coords_kw->at<int>(3) = checked_int(global_index + 1, "global_index");
-
-    coords_kw->at<int>(4) = 0;
-    if (fracture_cell) {
-        if (cell.active & CELL_ACTIVE_FRACTURE)
-            coords_kw->at<int>(4) = 1;
-    } else {
-        if (cell.active & CELL_ACTIVE_MATRIX)
-            coords_kw->at<int>(4) = 1;
-    }
-
-    if (coords_size == 7) {
-        coords_kw->at<int>(5) =
-            cell.host_cell ? static_cast<int>(*cell.host_cell + 1) : 0;
-        coords_kw->at<int>(6) = cell.coarse_group ? *cell.coarse_group + 1 : 0;
-    }
-
-    coords_kw->fwrite(fortio);
-    {
-        std::vector<float> &corners = corners_kw->get_vector<float>();
-        rd::Point point;
-
-        for (size_t c = 0; c < 8; c++) {
-            point.copy_values(cell.corner_list[c]);
-            if (grid->mapaxes_enabled)
-                point.mapaxes_invtransform(grid->origo, grid->unit_x,
-                                           grid->unit_y);
-
-            corners[3 * c] = static_cast<float>(point.x);
-            corners[3 * c + 1] = static_cast<float>(point.y);
-            corners[3 * c + 2] = static_cast<float>(point.z);
-        }
-    }
-    corners_kw->fwrite(fortio);
-}
-
-static double rd_cell_min_z(const rd::Cell &cell) {
-    const auto &c = cell.corner_list;
-    return std::min({c[0].z, c[1].z, c[2].z, c[3].z});
-}
-
-static double rd_cell_max_z(const rd::Cell &cell) {
-    const auto &c = cell.corner_list;
-    return std::max({c[4].z, c[5].z, c[6].z, c[7].z});
-}
-
-/** the grid can be rotated so that it is not safe to consider only one
-    plane for the x/y min/max. */
-
-static double rd_cell_min_x(const rd::Cell &cell) {
-    const auto &c = cell.corner_list;
-    return std::min(
-        {c[0].x, c[1].x, c[2].x, c[3].x, c[4].x, c[5].x, c[6].x, c[7].x});
-}
-
-static double rd_cell_max_x(const rd::Cell &cell) {
-    const auto &c = cell.corner_list;
-    return std::max(
-        {c[0].x, c[1].x, c[2].x, c[3].x, c[4].x, c[5].x, c[6].x, c[7].x});
-}
-
-static double rd_cell_min_y(const rd::Cell &cell) {
-    const auto &c = cell.corner_list;
-    return std::min(
-        {c[0].y, c[1].y, c[2].y, c[3].y, c[4].y, c[5].y, c[6].y, c[7].y});
-}
-
-static double rd_cell_max_y(const rd::Cell &cell) {
-    const auto &c = cell.corner_list;
-    return std::max(
-        {c[0].y, c[1].y, c[2].y, c[3].y, c[4].y, c[5].y, c[6].y, c[7].y});
-}
-
-/** The problem is that some grids have invalid cells. Typically
-    the cells accomodating numerical aquifers are located at an utm
-    position (0,0).
-
-    Cells which have some pillars located in (0,0) and some cells
-    located among the rest of the grid become completely warped - with
-    insane volumes, parts of the reservoir volume doubly covered, and
-    so on.
-
-    To keep these cells out of the real-world (i.e. involving utm
-    coordinates) computations they are marked as 'tainted' in this
-    function. The tainting procedure is completely heuristic, and
-    probably wrong.
-
-    --------------
-
-    There is second heuristic which marks cells as invalid. In some
-    cases (which ??) cells outside the area of interest are just set to
-    have all four corner at the same arbitrary depth; these cells are
-    inactive and do not affect flow simulations - however the arbitrary
-    location of the cells warps visualisation of normal inactive cells
-    completely. We therefore try to invalidate such cells here. The
-    algorithm used is the same as used for RMS; however RMS will mark
-    the cells as inactive - whereas we mark already inactive cells as
-    invalid.
-
-    It is very important that this mechanism is NOT used to set cells
-    to inactive; as that will break completely when it comes to
-    e.g. data like PRESSURE and SWAT which are defined as a number of
-    active elements. */
-
-static void rd_cell_taint_cell(rd::Cell *cell) {
-    for (auto &p : cell->corner_list) {
-        if ((p.x == 0) && (p.y == 0)) {
-            SET_CELL_FLAG(cell, CELL_FLAG_TAINTED);
-            break;
-        }
-    }
-
-    // Second heuristic to invalidate cells.
-    if (cell->active == CELL_NOT_ACTIVE) {
-        if (!GET_CELL_FLAG(cell, CELL_FLAG_TAINTED)) {
-            const rd::Point p0 = cell->corner_list[0];
-            int cell_index = 1;
-            while (true) {
-                const rd::Point pi = cell->corner_list[cell_index];
-                if (pi.z != p0.z)
-                    // There is a difference - the cell is certainly valid.
-                    break;
-                else {
-                    cell_index++;
-                    if (cell_index == 8) {
-                        // They have all been at the same height up until now;
-                        // the cell is marked as invalid.
-                        SET_CELL_FLAG(cell, CELL_FLAG_TAINTED);
-                        break;
-                    }
-                }
-            }
-        }
-    }
-}
-
-static int rd_cell_get_twist(const rd::Cell &cell) {
-    int twist_count = 0;
-
-    for (int c = 0; c < 4; c++) {
-        const rd::Point *p1 = &cell.corner_list[c];
-        const rd::Point *p2 = &cell.corner_list[c + 4];
-        if ((p2->z - p1->z) < 0)
-            twist_count += 1;
-    }
-    return twist_count;
-}
-
-static void rd_cell_set_center(rd::Cell &cell) {
-    cell.center.set(0, 0, 0);
-    for (auto &c : cell.corner_list)
-        cell.center += c;
-    cell.center *= 1.0 / 8.0;
-
-    SET_CELL_FLAG((&cell), CELL_FLAG_CENTER);
-}
-
-static void rd_cell_assert_center(rd::Cell &cell) {
-    if (!GET_CELL_FLAG((&cell), CELL_FLAG_CENTER))
-        rd_cell_set_center(cell);
-}
-
-static double C(double *r, int f1, int f2, int f3) {
-    if (f1 == 0) {
-        if (f2 == 0) {
-            if (f3 == 0)
-                return r[0]; // 000
-            else
-                return r[4] - r[0]; // 001
-        } else {
-            if (f3 == 0)
-                return r[2] - r[0]; // 010
-            else
-                return r[6] + r[0] - r[4] - r[2]; // 011
-        }
-    } else {
-        if (f2 == 0) {
-            if (f3 == 0)
-                return r[1] - r[0]; // 100
-            else
-                return r[5] + r[0] - r[4] - r[1]; // 101
-        } else {
-            if (f3 == 0)
-                return r[3] + r[0] - r[2] - r[1]; // 110
-            else
-                return r[7] + r[4] + r[2] + r[1] - r[6] - r[5] - r[3] -
-                       r[0]; // 111
-        }
-    }
-}
-
-static double rd_cell_get_volume(const rd::Cell &cell) {
-    double volume = 0;
-    double X[8];
-    double Y[8];
-    double Z[8];
-    for (int c = 0; c < 8; c++) {
-        X[c] = cell.corner_list[c].x;
-        Y[c] = cell.corner_list[c].y;
-        Z[c] = cell.corner_list[c].z;
-    }
-
-    for (int pb = 0; pb <= 1; pb++)
-        for (int pg = 0; pg <= 1; pg++)
-            for (int qa = 0; qa <= 1; qa++)
-                for (int qg = 0; qg <= 1; qg++)
-                    for (int ra = 0; ra <= 1; ra++)
-                        for (int rb = 0; rb <= 1; rb++) {
-                            int divisor =
-                                (qa + ra + 1) * (pb + rb + 1) * (pg + qg + 1);
-                            double dV = C(X, 1, pb, pg) * C(Y, qa, 1, qg) *
-                                            C(Z, ra, rb, 1) -
-                                        C(X, 1, pb, pg) * C(Z, qa, 1, qg) *
-                                            C(Y, ra, rb, 1) -
-                                        C(Y, 1, pb, pg) * C(X, qa, 1, qg) *
-                                            C(Z, ra, rb, 1) +
-                                        C(Y, 1, pb, pg) * C(Z, qa, 1, qg) *
-                                            C(X, ra, rb, 1) +
-                                        C(Z, 1, pb, pg) * C(X, qa, 1, qg) *
-                                            C(Y, ra, rb, 1) -
-                                        C(Z, 1, pb, pg) * C(Y, qa, 1, qg) *
-                                            C(X, ra, rb, 1);
-
-                            volume += dV / divisor;
-                        }
-
-    return fabs(volume);
-}
-
 /** this function uses heuristics in an attempt to mark cells with
     wrong geometry - see further comments in the function
-    rd_cell_taint_cell() which actually does it. */
+    rd::Cell::taint_cell() which actually does it. */
 static void taint_cells(rd::Grid *rd_grid) {
     for (auto &cell : rd_grid->cells) {
-        rd_cell_taint_cell(&cell);
+        cell.taint_cell();
     }
 }
 
@@ -2335,7 +2332,7 @@ static bool compare_cells(rd::Grid *g1, rd::Grid *g2, bool include_nnc,
         bool this_equal = true;
         rd::Cell &c1 = g1->cells.at(g);
         rd::Cell &c2 = g2->cells.at(g);
-        rd_cell_compare(c1, c2, include_nnc, &this_equal);
+        c1.compare(c2, include_nnc, &this_equal);
 
         if (!this_equal) {
             if (verbose) {
@@ -2346,13 +2343,13 @@ static bool compare_cells(rd::Grid *g1, rd::Grid *g2, bool include_nnc,
                        "Volume:%g \n",
                        g, i, j, k,
                        nnc_info_equal(c1.nnc_info.get(), c2.nnc_info.get()),
-                       rd_cell_get_volume(c1));
+                       c1.get_volume());
                 printf("-------------------------------------------------------"
                        "----------\n");
-                rd_cell_dump_ascii(c1, i, j, k, stdout, NULL);
+                c1.dump_ascii(i, j, k, stdout, NULL);
                 printf("-------------------------------------------------------"
                        "----------\n");
-                rd_cell_dump_ascii(c2, i, j, k, stdout, NULL);
+                c2.dump_ascii(i, j, k, stdout, NULL);
                 printf("-------------------------------------------------------"
                        "----------\n");
             }
@@ -2500,22 +2497,22 @@ bool rd::Grid::compare(rd::Grid *g2, bool include_lgr, bool include_nnc,
 /** Returns whether the given point is contained within the minimal cube
     encapsulating the cell that has all faces parallel to a coordinate plane. */
 static bool cube_contains(const rd::Cell &cell, const rd::Point *p) {
-    if (p->z < rd_cell_min_z(cell))
+    if (p->z < cell.min_z())
         return false;
 
-    if (p->z > rd_cell_max_z(cell))
+    if (p->z > cell.max_z())
         return false;
 
-    if (p->x < rd_cell_min_x(cell))
+    if (p->x < cell.min_x())
         return false;
 
-    if (p->x > rd_cell_max_x(cell))
+    if (p->x > cell.max_x())
         return false;
 
-    if (p->y < rd_cell_min_y(cell))
+    if (p->y < cell.min_y())
         return false;
 
-    if (p->y > rd_cell_max_y(cell))
+    if (p->y > cell.max_y())
         return false;
 
     return true;
@@ -2562,7 +2559,7 @@ static bool cell_contains_xyz3(const rd::Grid *rd_grid, size_t i, size_t j,
         return face_status == BELONGS_TO_CELL;
 
     // Twisted cells
-    if (rd_cell_get_twist(cell) > 0) {
+    if (cell.get_twist() > 0) {
         fprintf(stderr,
                 "** Warning: Point (%g,%g,%g) is in vicinity of twisted cell: "
                 "(%zu,%zu,%zu) - function:%s might be mistaken.\n",
@@ -2751,8 +2748,8 @@ void rd::Grid::get_distance(size_t global_index1, size_t global_index2,
     rd::Cell &cell1 = this->cells.at(global_index1);
     rd::Cell &cell2 = this->cells.at(global_index2);
 
-    rd_cell_assert_center(cell1);
-    rd_cell_assert_center(cell2);
+    cell1.assert_center();
+    cell2.assert_center();
     {
         *dx = cell1.center.x - cell2.center.x;
         *dy = cell1.center.y - cell2.center.y;
@@ -2818,7 +2815,7 @@ void rd::Grid::get_ijk1(size_t global_index, size_t *i, size_t *j,
 void rd::Grid::get_xyz1(size_t global_index, double *xpos, double *ypos,
                         double *zpos) {
     rd::Cell &cell = this->cells.at(global_index);
-    rd_cell_assert_center(cell);
+    cell.assert_center();
     {
         *xpos = cell.center.x;
         *ypos = cell.center.y;
@@ -2899,7 +2896,7 @@ void rd::Grid::get_corner_xyz(size_t i, size_t j, size_t k, double *xpos,
 
 double rd::Grid::get_cdepth1(size_t global_index) {
     rd::Cell &cell = this->cells.at(global_index);
-    rd_cell_assert_center(cell);
+    cell.assert_center();
     return cell.center.z;
 }
 
@@ -3126,7 +3123,7 @@ bool rd::Grid::cell_regular1(size_t global_index) {
 
 double rd::Grid::get_cell_volume1(size_t global_index) const {
     const rd::Cell &cell = this->cells.at(global_index);
-    return rd_cell_get_volume(cell);
+    return cell.get_volume();
 }
 
 double rd::Grid::get_cell_volume1A(size_t active_index) const {
@@ -3407,9 +3404,8 @@ static void fwrite_GRID__(const rd::Grid *grid, int coords_size,
                 size_t global_index = get_global_index__(grid, i, j, k);
                 const rd::Cell &cell = grid->cells.at(global_index);
 
-                rd_cell_fwrite_GRID(grid, cell, false, coords_size, i, j, k,
-                                    global_index, coords_kw, corners_kw,
-                                    fortio);
+                cell.fwrite_GRID(grid, false, coords_size, i, j, k,
+                                 global_index, coords_kw, corners_kw, fortio);
             }
         }
     }
@@ -3422,9 +3418,9 @@ static void fwrite_GRID__(const rd::Grid *grid, int coords_size,
                         get_global_index__(grid, i, j, k - grid->nz);
                     const rd::Cell &cell = grid->cells.at(global_index);
 
-                    rd_cell_fwrite_GRID(grid, cell, true, coords_size, i, j, k,
-                                        global_index, coords_kw, corners_kw,
-                                        fortio);
+                    cell.fwrite_GRID(grid, true, coords_size, i, j, k,
+                                     global_index, coords_kw, corners_kw,
+                                     fortio);
                 }
             }
         }
