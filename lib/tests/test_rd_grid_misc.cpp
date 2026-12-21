@@ -11,6 +11,7 @@
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <detail/resdata/rd_point.hpp>
 #include <cstdio>
 #include <filesystem>
 #include <resdata/rd_grid.hpp>
@@ -23,6 +24,14 @@
 #include "tmpdir.hpp"
 
 using namespace Catch;
+
+TEST_CASE("Test that rd::Point::compare treats identical points as equal even "
+          "when a coordinate is -0.5",
+          "[unittest]") {
+    const rd::Point p{-0.5, -0.5, -0.5};
+    REQUIRE(p.compare(p));
+    REQUIRE(!p.compare(rd::Point{-0.5, -0.5, 1.0}));
+}
 
 TEST_CASE_METHOD(Tmpdir, "Test grid file I/O", "[unittest]") {
     GIVEN("A grid") {
