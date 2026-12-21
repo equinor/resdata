@@ -5,7 +5,7 @@
 
 #include <resdata/nnc_info.hpp>
 
-void rd::NNCInfo::add_vector(nnc_vector_ptr &&nnc_vector) {
+void rd::NNCInfo::add_vector(std::unique_ptr<NNCVector> &&nnc_vector) {
     size_t lgr_index = nnc_vector->get_lgr_nr();
     this->lgr_list.push_back(std::move(nnc_vector));
     if (lgr_index >= this->lgr_index_map.size())
@@ -26,7 +26,7 @@ rd::NNCVector *rd::NNCInfo::get_vector(size_t lgr_nr) const {
 void rd::NNCInfo::add_nnc(size_t lgr_nr, size_t global_cell_number,
                           size_t nnc_index) {
     if (!this->get_vector(lgr_nr))
-        this->add_vector(make_nnc_vector(lgr_nr));
+        this->add_vector(std::make_unique<NNCVector>(lgr_nr));
     this->get_vector(lgr_nr)->add_nnc(global_cell_number, nnc_index);
 }
 

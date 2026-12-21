@@ -339,7 +339,7 @@ namespace fs = std::filesystem;
   organized as follows:
 
        For cells with NNC's attached the information is kept in a
-       nnc_info_type structure. For a particular cell the nnc_info
+       rd::NNCInfo structure. For a particular cell the nnc_info
        structure keeps track of which other cells this particular cell
        is connected to, on a per grid (i.e. LGR) basis.
 
@@ -355,7 +355,7 @@ namespace fs = std::filesystem;
 
     // Iterate over all the cells with nnc info:
     for (int i = 0; i < grid->get_global_size(); i++) {
-        const nnc_info_type *nnc_info =
+        const rd::NNCInfo *nnc_info =
             grid->get_cell_nnc_info1(i);
 
         if (!nnc_info)
@@ -363,7 +363,7 @@ namespace fs = std::filesystem;
 
         for (int lgr_index = 0; lgr_index < nnc_info->get_size();
              lgr_index++) {
-            nnc_vector_type *nnc_vector =
+            rd::NNCVector *nnc_vector =
                 nnc_info->iget_vector(lgr_index);
             size_t lgr_nr = nnc_vector->get_lgr_nr();
             if (lgr_nr != nnc_info->get_lgr_nr()) {
@@ -501,8 +501,7 @@ struct rd::Cell {
     std::optional<int>
         coarse_group; /* The number of the coarse group holding this cell, empty for non-coarsened cells. */
     int cell_flags;
-    nnc_info_ptr nnc_info{nullptr,
-                          &nnc_info_free}; /* Non-neighbour connection info*/
+    std::unique_ptr<rd::NNCInfo> nnc_info; /* Non-neighbour connection info*/
 
     /** Observe that when allocating based on a grid file not all cells are
         necessarily accessed beyond this constructor. In general not all cells
@@ -1660,7 +1659,7 @@ static void init_cell_nnc_info(rd::Grid *rd_grid, size_t global_index) {
     rd::Cell &grid_cell = rd_grid->cells.at(global_index);
 
     if (!grid_cell.nnc_info)
-        grid_cell.nnc_info.reset(nnc_info_alloc(rd_grid->lgr_nr));
+        grid_cell.nnc_info = std::make_unique<rd::NNCInfo>(rd_grid->lgr_nr);
 }
 
 void rd::Grid::add_self_nnc(size_t cell_index1, size_t cell_index2,
@@ -2883,7 +2882,7 @@ double rd::Grid::get_cell_dy1(size_t global_index) const {
     return sqrt(dx * dx + dy * dy);
 }
 
-const nnc_info_type *rd::Grid::get_cell_nnc_info1(size_t global_index) const {
+const rd::NNCInfo *rd::Grid::get_cell_nnc_info1(size_t global_index) const {
     return this->cells.at(global_index).nnc_info.get();
 }
 
@@ -3578,7 +3577,7 @@ static void fwrite_self_nnc(const rd::Grid *grid, ERT::FortIO &fortio) {
         const rd::Cell &cell = grid->cells.at(g);
         auto &nnc_info = cell.nnc_info;
         if (nnc_info) {
-            const nnc_vector_type *nnc_vector = nnc_info->get_self_vector();
+            const rd::NNCVector *nnc_vector = nnc_info->get_self_vector();
             if (!nnc_vector)
                 continue;
             for (size_t i = 0; i < nnc_vector->get_size(); i++) {
