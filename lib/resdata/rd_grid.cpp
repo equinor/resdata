@@ -3041,8 +3041,7 @@ rd::Grid *rd::Grid::get_lgr_from_lgr_nr(size_t lgr_nr) const {
 }
 
 const rd::Grid *rd::Grid::get_cell_lgr1(size_t global_index) const {
-    const rd::Cell &cell = this->cells.at(global_index);
-    return cell.lgr;
+    return this->cells.at(global_index).lgr;
 }
 
 const char *rd::Grid::iget_lgr_name(size_t lgr_index) const {
