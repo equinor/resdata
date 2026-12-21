@@ -2543,16 +2543,17 @@ bool rd::Grid::cell_contains_xyz1(size_t global_index, double x, double y,
 }
 
 /** Box coordinates are not inclusive, i.e. [i1,i2) */
-static std::optional<size_t> box_contains_xyz(rd::Grid *grid, size_t i1,
-                                              size_t i2, size_t j1, size_t j2,
-                                              size_t k1, size_t k2,
+static std::optional<size_t> box_contains_xyz(const rd::Grid *grid,
+                                              std::vector<bool> &visited,
+                                              size_t i1, size_t i2, size_t j1,
+                                              size_t j2, size_t k1, size_t k2,
                                               const rd::Point *p) {
     for (size_t k = k1; k < k2; k++)
         for (size_t j = j1; j < j2; j++)
             for (size_t i = i1; i < i2; i++) {
                 size_t global_index = grid->get_global_index3(i, j, k);
-                if (!grid->visited[global_index]) {
-                    grid->visited[global_index] = true;
+                if (!visited[global_index]) {
+                    visited[global_index] = true;
                     if (grid->cell_contains_xyz1(global_index, p->x, p->y,
                                                  p->z)) {
                         return global_index;
@@ -2563,10 +2564,9 @@ static std::optional<size_t> box_contains_xyz(rd::Grid *grid, size_t i1,
 }
 
 /** Search for given xyz coordinate around global start_index in a box of size bx */
-static std::optional<size_t>
-get_global_index_from_xyz_around_box(rd::Grid *grid, double x, double y,
-                                     double z, size_t start_index, size_t delta,
-                                     rd::Point *p) {
+static std::optional<size_t> get_global_index_from_xyz_around_box(
+    const rd::Grid *grid, std::vector<bool> &visited, size_t start_index,
+    size_t delta, const rd::Point *p) {
     // Try neighbours
     size_t i, j, k;
     grid->get_ijk1(start_index, &i, &j, &k);
@@ -2579,15 +2579,15 @@ get_global_index_from_xyz_around_box(rd::Grid *grid, double x, double y,
     const size_t j2 = std::min(grid->ny, j + delta);
     const size_t k2 = std::min(grid->nz, k + delta);
 
-    return box_contains_xyz(grid, i1, i2, j1, j2, k1, k2, p);
+    return box_contains_xyz(grid, visited, i1, i2, j1, j2, k1, k2, p);
 }
 
 std::optional<size_t>
 rd::Grid::get_global_index_from_xyz(double x, double y, double z,
-                                    std::optional<size_t> start_index) {
+                                    std::optional<size_t> start_index) const {
     rd::Point p;
     p.set(x, y, z);
-    this->visited.assign(this->size, false);
+    std::vector<bool> visited(this->size, false);
 
     if (start_index.has_value()) {
         size_t start = start_index.value();
@@ -2598,7 +2598,7 @@ rd::Grid::get_global_index_from_xyz(double x, double y, double z,
         // Try boxes 2, 4, 8, ..., 64
         for (size_t bx = 1; bx <= 6; bx++) {
             auto global_index = get_global_index_from_xyz_around_box(
-                this, x, y, z, start, size_t{1} << bx, &p);
+                this, visited, start, size_t{1} << bx, &p);
             if (global_index)
                 return global_index;
         }
