@@ -472,6 +472,14 @@ public:
         Returns nullptr if no GRID/EGRID file can be found. */
     static rd_grid_ptr load_case(const std::string &case_input,
                                  bool apply_mapaxes = true);
+
+    /** Creates a rectangular grid with dimensions nx x ny x nz and cells of
+        size dx x dy x dz. actnum, if not nullptr, has length nx*ny*nz with
+        actnum[i + j*nx + k*nx*ny] == 1 for active cells and 0 for inactive
+        cells. If actnum is nullptr all cells are active. */
+    static rd_grid_ptr make_rectangular(size_t nx, size_t ny, size_t nz,
+                                        double dx, double dy, double dz,
+                                        const int *actnum = nullptr);
 };
 } // namespace rd
 
@@ -480,10 +488,3 @@ rd::Grid *rd_grid_alloc_GRDECL_kw(size_t nx, size_t ny, size_t nz,
                                   const rd::KW *coord_kw,
                                   const rd::KW *actnum_kw,
                                   const rd::KW *mapaxes_kw);
-rd::Grid *rd_grid_alloc_rectangular(size_t nx, size_t ny, size_t nz, double dx,
-                                    double dy, double dz, const int *actnum);
-
-/** lgr related functions */
-
-rd_grid_ptr make_rectangular_grid(size_t nx, size_t ny, size_t nz, double dx,
-                                  double dy, double dz, const int *actnum);

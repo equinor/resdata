@@ -276,8 +276,9 @@ inline void write_egrid_with_single_lgr(
     const std::vector<int> &nncg = {}, const std::vector<int> &nncl = {},
     std::optional<int> hostnum_override = std::nullopt, int lgr_grid_nr = 1,
     int nnc_lgr_nr = 1) {
-    auto main_grid = make_rectangular_grid(nx, ny, nz, 1.0, 1.0, 1.0, nullptr);
-    auto lgr_grid = make_rectangular_grid(
+    auto main_grid =
+        rd::Grid::make_rectangular(nx, ny, nz, 1.0, 1.0, 1.0, nullptr);
+    auto lgr_grid = rd::Grid::make_rectangular(
         lgr_nx, lgr_ny, lgr_nz, 1.0 / static_cast<double>(lgr_nx),
         1.0 / static_cast<double>(lgr_ny), 1.0 / static_cast<double>(lgr_nz),
         nullptr);
@@ -317,12 +318,13 @@ inline void write_egrid_with_nested_lgr(
     size_t outer_nz, const std::string &outer_name, size_t inner_host_i,
     size_t inner_host_j, size_t inner_host_k, size_t inner_nx, size_t inner_ny,
     size_t inner_nz, const std::string &inner_name) {
-    auto main_grid = make_rectangular_grid(nx, ny, nz, 1.0, 1.0, 1.0, nullptr);
-    auto outer_grid = make_rectangular_grid(
+    auto main_grid =
+        rd::Grid::make_rectangular(nx, ny, nz, 1.0, 1.0, 1.0, nullptr);
+    auto outer_grid = rd::Grid::make_rectangular(
         outer_nx, outer_ny, outer_nz, 1.0 / static_cast<double>(outer_nx),
         1.0 / static_cast<double>(outer_ny),
         1.0 / static_cast<double>(outer_nz), nullptr);
-    auto inner_grid = make_rectangular_grid(
+    auto inner_grid = rd::Grid::make_rectangular(
         inner_nx, inner_ny, inner_nz,
         1.0 / static_cast<double>(outer_nx * inner_nx),
         1.0 / static_cast<double>(outer_ny * inner_ny),
@@ -357,9 +359,12 @@ inline void write_egrid_with_two_lgrs_and_amalgamated_nnc(
     size_t host1_k, const std::string &lgr2_name, size_t host2_i,
     size_t host2_j, size_t host2_k, const std::vector<int> &nna1,
     const std::vector<int> &nna2) {
-    auto main_grid = make_rectangular_grid(nx, ny, nz, 1.0, 1.0, 1.0, nullptr);
-    auto lgr1_grid = make_rectangular_grid(2, 2, 2, 0.5, 0.5, 0.5, nullptr);
-    auto lgr2_grid = make_rectangular_grid(2, 2, 2, 0.5, 0.5, 0.5, nullptr);
+    auto main_grid =
+        rd::Grid::make_rectangular(nx, ny, nz, 1.0, 1.0, 1.0, nullptr);
+    auto lgr1_grid =
+        rd::Grid::make_rectangular(2, 2, 2, 0.5, 0.5, 0.5, nullptr);
+    auto lgr2_grid =
+        rd::Grid::make_rectangular(2, 2, 2, 0.5, 0.5, 0.5, nullptr);
 
     const size_t host1_global = host1_i + host1_j * nx + host1_k * nx * ny;
     const size_t host2_global = host2_i + host2_j * nx + host2_k * nx * ny;
@@ -402,7 +407,7 @@ inline void write_egrid_with_coarse_groups(const fs::path &filename, size_t nx,
                                            size_t ny, size_t nz,
                                            const int *corsnum,
                                            const int *actnum = nullptr) {
-    auto grid = make_rectangular_grid(nx, ny, nz, 1.0, 1.0, 1.0, actnum);
+    auto grid = rd::Grid::make_rectangular(nx, ny, nz, 1.0, 1.0, 1.0, actnum);
 
     auto fortio = make_fortio_writer(filename);
 
@@ -423,7 +428,7 @@ inline void write_egrid_dual_porosity(const fs::path &filename, size_t nx,
                                       const std::vector<int> &nnc1 = {},
                                       const std::vector<int> &nnc2 = {},
                                       const int *corsnum = nullptr) {
-    auto grid = make_rectangular_grid(nx, ny, nz, 1.0, 1.0, 1.0, nullptr);
+    auto grid = rd::Grid::make_rectangular(nx, ny, nz, 1.0, 1.0, 1.0, nullptr);
 
     auto fortio = make_fortio_writer(filename);
 
@@ -552,8 +557,9 @@ inline void write_grid_file_with_mapaxes(const fs::path &filename,
 inline void
 write_egrid_with_single_lgr_no_parent_kw(const fs::path &filename,
                                          const std::string &lgr_name) {
-    auto main_grid = make_rectangular_grid(2, 2, 2, 1.0, 1.0, 1.0, nullptr);
-    auto lgr_grid = make_rectangular_grid(1, 1, 1, 1.0, 1.0, 1.0, nullptr);
+    auto main_grid =
+        rd::Grid::make_rectangular(2, 2, 2, 1.0, 1.0, 1.0, nullptr);
+    auto lgr_grid = rd::Grid::make_rectangular(1, 1, 1, 1.0, 1.0, 1.0, nullptr);
 
     auto fortio = make_fortio_writer(filename, false);
     write_egrid_filehead(fortio);
@@ -580,7 +586,7 @@ write_egrid_with_single_lgr_no_parent_kw(const fs::path &filename,
  * single-cell rectangular grid.
  */
 inline void write_fegrid_minimal(const fs::path &filename) {
-    auto grid = make_rectangular_grid(1, 1, 1, 1.0, 1.0, 1.0, nullptr);
+    auto grid = rd::Grid::make_rectangular(1, 1, 1, 1.0, 1.0, 1.0, nullptr);
 
     auto fortio = make_fortio_writer(filename, /*fmt=*/true);
 
@@ -752,16 +758,16 @@ inline std::vector<LabeledGrid> build_all_grids(const fs::path &dirname) {
     std::vector<LabeledGrid> grids;
 
     grids.push_back(
-        {"rect-2x2x2", make_rectangular_grid(2, 2, 2, 1, 1, 1, nullptr)});
+        {"rect-2x2x2", rd::Grid::make_rectangular(2, 2, 2, 1, 1, 1, nullptr)});
 
     {
         int actnum[8] = {1, 1, 1, 1, 0, 1, 1, 1};
         grids.push_back({"rect-2x2x2-inactive",
-                         make_rectangular_grid(2, 2, 2, 1, 1, 1, actnum)});
+                         rd::Grid::make_rectangular(2, 2, 2, 1, 1, 1, actnum)});
     }
 
     grids.push_back(
-        {"rect-3x3x3", make_rectangular_grid(3, 3, 3, 1, 1, 1, nullptr)});
+        {"rect-3x3x3", rd::Grid::make_rectangular(3, 3, 3, 1, 1, 1, nullptr)});
 
     grids.push_back({"coordkw-perturbed",
                      generate_coordkw_grid(2, 2, 2, {{1, 1, 1, 7, 42.0}})});

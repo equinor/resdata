@@ -61,7 +61,7 @@ namespace {
 
 void write_egrid_with_sized_mapaxes(const fs::path &filename, size_t nx,
                                     size_t ny, size_t nz, size_t mapaxes_size) {
-    auto grid = make_rectangular_grid(nx, ny, nz, 1.0, 1.0, 1.0, nullptr);
+    auto grid = rd::Grid::make_rectangular(nx, ny, nz, 1.0, 1.0, 1.0, nullptr);
     auto fortio = make_fortio_writer(filename);
 
     write_egrid_filehead(fortio);
@@ -74,7 +74,7 @@ void write_egrid_with_sized_mapaxes(const fs::path &filename, size_t nx,
 
 void write_egrid_with_sized_corsnum(const fs::path &filename, size_t nx,
                                     size_t ny, size_t nz, size_t corsnum_size) {
-    auto grid = make_rectangular_grid(nx, ny, nz, 1.0, 1.0, 1.0, nullptr);
+    auto grid = rd::Grid::make_rectangular(nx, ny, nz, 1.0, 1.0, 1.0, nullptr);
     auto fortio = make_fortio_writer(filename);
 
     write_egrid_filehead(fortio);

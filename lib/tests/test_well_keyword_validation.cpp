@@ -305,9 +305,9 @@ TEST_CASE_METHOD(Tmpdir, "well keyword failure conditions", "[well][wellkw]") {
     CAPTURE(c.kw, mode_name(c.mode));
 
     Dims d;
-    auto grid =
-        make_rectangular_grid(static_cast<int>(d.nx), static_cast<int>(d.ny),
-                              static_cast<int>(d.nz), 1.0, 1.0, 1.0, nullptr);
+    auto grid = rd::Grid::make_rectangular(
+        static_cast<int>(d.nx), static_cast<int>(d.ny), static_cast<int>(d.nz),
+        1.0, 1.0, 1.0, nullptr);
     auto kws = build_all(d);
     mutate(kws, c.kw, c.mode);
 
@@ -331,7 +331,8 @@ TEST_CASE_METHOD(Tmpdir, "baseline restart file loads one well",
     auto path = (dirname / "CASE.X0000").string();
     write_file(path, kws);
 
-    auto grid = make_rectangular_grid(d.nx, d.ny, d.nz, 1.0, 1.0, 1.0, nullptr);
+    auto grid =
+        rd::Grid::make_rectangular(d.nx, d.ny, d.nz, 1.0, 1.0, 1.0, nullptr);
     WellInfo well_info(grid.get());
 
     REQUIRE_NOTHROW(well_info.load_rstfile(path.c_str(), true));

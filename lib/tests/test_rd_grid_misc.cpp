@@ -35,7 +35,7 @@ TEST_CASE("Test that rd::Point::compare treats identical points as equal even "
 
 TEST_CASE_METHOD(Tmpdir, "Test grid file I/O", "[unittest]") {
     GIVEN("A grid") {
-        auto grid = make_rectangular_grid(3, 3, 3, 1, 1, 1, nullptr);
+        auto grid = rd::Grid::make_rectangular(3, 3, 3, 1, 1, 1, nullptr);
 
         SECTION("write as GRID") {
             auto filename = (dirname / "TEST.GRID");
