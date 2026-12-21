@@ -20,7 +20,8 @@ int main(int argc, char **argv) {
         const char *grid_file = argv[1];
         const char *rst_file_name = argv[2];
 
-        rd::Grid *grid = rd_grid_alloc(grid_file);
+        auto grid_ptr = rd::Grid::read(grid_file);
+        rd::Grid *grid = grid_ptr.get();
         std::unique_ptr<rd::File> rst_file = rd::File::open(rst_file_name);
         auto rst_view = rst_file->get_global_view();
         auto header =

@@ -41,7 +41,7 @@ TEST_CASE_METHOD(Tmpdir, "Test grid file I/O", "[unittest]") {
             auto filename = (dirname / "TEST.GRID");
             grid->fwrite_GRID2(filename.string().c_str(), UnitSystem::METRIC);
 
-            auto loaded = read_grid(filename);
+            auto loaded = rd::Grid::read(filename);
             REQUIRE(loaded != nullptr);
             REQUIRE(grid->compare(loaded.get(), false, false, false));
         }
@@ -50,8 +50,7 @@ TEST_CASE_METHOD(Tmpdir, "Test grid file I/O", "[unittest]") {
             auto filename = (dirname / "TEST3.EGRID");
             grid->fwrite_EGRID2(filename.string().c_str(), UnitSystem::METRIC);
 
-            auto loaded =
-                rd_grid_ptr(rd_grid_load_case(filename.string().c_str()));
+            auto loaded = rd::Grid::load_case(filename.string());
             REQUIRE(loaded != nullptr);
             REQUIRE(grid->compare(loaded.get(), false, false, false));
         }
@@ -64,22 +63,22 @@ TEST_CASE_METHOD(Tmpdir, "Writing every grid to disk", "[unittest]") {
     for (auto &entry : grids) {
         INFO("writing grid: " << entry.label);
 
-        SECTION(
-            ("fwrite_EGRID then rd_grid_alloc (" + entry.label + ")").c_str()) {
+        SECTION(("fwrite_EGRID then rd::Grid::read (" + entry.label + ")")
+                    .c_str()) {
             auto filename = dirname / ("WRITE_" + entry.label + ".EGRID");
             entry.grid->fwrite_EGRID(filename.string().c_str(), true);
             REQUIRE(fs::exists(filename));
-            auto reloaded = read_grid(filename);
+            auto reloaded = rd::Grid::read(filename);
             REQUIRE(reloaded != nullptr);
         }
 
-        SECTION(("fwrite_EGRID2 then rd_grid_alloc (" + entry.label + ")")
+        SECTION(("fwrite_EGRID2 then rd::Grid::read (" + entry.label + ")")
                     .c_str()) {
             auto filename = dirname / ("WRITE2_" + entry.label + ".EGRID");
             entry.grid->fwrite_EGRID2(filename.string().c_str(),
                                       UnitSystem::METRIC);
             REQUIRE(fs::exists(filename));
-            auto reloaded = read_grid(filename);
+            auto reloaded = rd::Grid::read(filename);
             REQUIRE(reloaded != nullptr);
         }
     }

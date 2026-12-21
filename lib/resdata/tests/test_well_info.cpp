@@ -8,7 +8,7 @@
 #include <resdata/well/well_info.hpp>
 
 int main(int argc, char **argv) {
-    rd_grid_ptr grid = read_grid(argv[1]);
+    rd_grid_ptr grid = rd::Grid::read(argv[1]);
     test_assert_not_NULL(grid.get());
 
     WellInfo well_info(grid.get());

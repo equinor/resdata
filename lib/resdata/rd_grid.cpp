@@ -211,7 +211,7 @@ namespace fs = std::filesystem;
       --------
 
          auto restart_data = rd::File::open(restart_filename);
-         auto grid = read_grid(grid_filename);
+         auto grid = rd::Grid::read(grid_filename);
          size_t num_lgr = grid->get_num_lgr();
 
          printf("grid:%s has %d a total of %d lgr's \n", grid_filename.c_str() , num_lgr);
@@ -351,7 +351,7 @@ namespace fs = std::filesystem;
   Example usage:
   --------------
 
-    auto grid = read_grid("FILE.EGRID");
+    auto grid = rd::Grid::read("FILE.EGRID");
 
     // Iterate over all the cells with nnc info:
     for (int i = 0; i < grid->get_global_size(); i++) {
@@ -2211,35 +2211,6 @@ rd::Grid *rd_grid_alloc_rectangular(size_t nx, size_t ny, size_t nz, double dx,
     return alloc_regular(nx, ny, nz, ivec, jvec, kvec, actnum);
 }
 
-/** This function will allocate a rd_grid instance. As input it takes
-    a filename, which can be both a GRID file and an EGRID file (both
-    formatted and unformatted).
-
-    When allocating based on an EGRID file the COORDS, ZCORN and ACTNUM
-    keywords are extracted, and the rd_grid_alloc_GRDECL() function is
-    called with these keywords. This function can be called directly
-    with these keywords. */
-static rd_grid_ptr alloc__(const char *grid_file, bool apply_mapaxes) {
-    FileType file_type;
-    rd_grid_ptr rd_grid{nullptr};
-
-    file_type = rd_get_file_type(grid_file, NULL, NULL);
-    if (file_type == FileType::GRID)
-        rd_grid = alloc_GRID(grid_file, apply_mapaxes);
-    else if (file_type == FileType::EGRID)
-        rd_grid = alloc_EGRID(grid_file, apply_mapaxes);
-    else
-        throw std::invalid_argument(fmt::format(
-            "Must have .GRID or .EGRID file - {} not recognized", grid_file));
-
-    return rd_grid;
-}
-
-rd::Grid *rd_grid_alloc(const char *grid_file) {
-    bool apply_mapaxes = true;
-    return alloc__(grid_file, apply_mapaxes).release();
-}
-
 /** Will load the grid corresponding to the input @input_case;
     depending on the value of @input_case many different paths will be
     tried:
@@ -2304,13 +2275,12 @@ static std::optional<std::string> alloc_case_filename(const char *case_input) {
     }
 }
 
-rd::Grid *rd_grid_load_case(const char *case_input, bool apply_mapaxes) {
-    rd::Grid *rd_grid = NULL;
-    auto grid_file = alloc_case_filename(case_input);
-    if (grid_file.has_value() && util_file_exists(grid_file.value().c_str())) {
-        rd_grid = alloc__(grid_file.value().c_str(), apply_mapaxes).release();
-    }
-    return rd_grid;
+rd_grid_ptr rd::Grid::load_case(const std::string &case_input,
+                                bool apply_mapaxes) {
+    auto grid_file = alloc_case_filename(case_input.c_str());
+    if (grid_file.has_value() && util_file_exists(grid_file.value().c_str()))
+        return rd::Grid::read(grid_file.value(), apply_mapaxes);
+    return nullptr;
 }
 
 static bool compare_coarse_cells(const rd::Grid *g1, const rd::Grid *g2,
@@ -4006,8 +3976,23 @@ rd_grid_ptr make_rectangular_grid(size_t nx, size_t ny, size_t nz, double dx,
         rd_grid_alloc_rectangular(nx, ny, nz, dx, dy, dz, actnum));
 }
 
-/** this function implements functionality to load eclipse grid files,
-    both .egrid and .grid files - in a transparent fashion. */
-rd_grid_ptr read_grid(const std::filesystem::path &filename) {
-    return rd_grid_ptr(rd_grid_alloc(filename.string().c_str()));
+/** This function will allocate a rd_grid instance. As input it takes
+    a filename, which can be both a GRID file and an EGRID file (both
+    formatted and unformatted).
+
+    When allocating based on an EGRID file the COORDS, ZCORN and ACTNUM
+    keywords are extracted, and the rd_grid_alloc_GRDECL() function is
+    called with these keywords. This function can be called directly
+    with these keywords. */
+rd_grid_ptr rd::Grid::read(const std::filesystem::path &filename,
+                           bool apply_mapaxes) {
+    const std::string grid_file = filename.string();
+    FileType file_type = rd_get_file_type(grid_file.c_str(), NULL, NULL);
+    if (file_type == FileType::GRID)
+        return alloc_GRID(grid_file.c_str(), apply_mapaxes);
+    else if (file_type == FileType::EGRID)
+        return alloc_EGRID(grid_file.c_str(), apply_mapaxes);
+
+    throw std::invalid_argument(fmt::format(
+        "Must have .GRID or .EGRID file - {} not recognized", grid_file));
 }

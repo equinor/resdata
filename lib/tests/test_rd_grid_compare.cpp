@@ -180,7 +180,7 @@ TEST_CASE_METHOD(Tmpdir,
             g1->fwrite_GRID2(grid_filename.string().c_str(),
                              UnitSystem::METRIC);
             REQUIRE(fs::exists(grid_filename));
-            auto reloaded = read_grid(grid_filename);
+            auto reloaded = rd::Grid::read(grid_filename);
             REQUIRE(reloaded != nullptr);
             REQUIRE(reloaded->dual_grid());
 

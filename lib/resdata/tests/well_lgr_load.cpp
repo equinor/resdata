@@ -10,7 +10,8 @@
 
 int main(int argc, char **argv) {
     {
-        rd::Grid *grid = rd_grid_alloc(argv[1]);
+        auto grid_ptr = rd::Grid::read(argv[1]);
+        rd::Grid *grid = grid_ptr.get();
         WellInfo well_info(grid);
 
         well_info.load_rstfile(argv[2], true);

@@ -642,7 +642,7 @@ inline rd_grid_ptr load_egrid_with_single_lgr(
     write_egrid_with_single_lgr(filename, nx, ny, nz, lgr_nx, lgr_ny, lgr_nz,
                                 host_i, host_j, host_k, lgr_name, mapaxes, nncg,
                                 nncl);
-    return read_grid(filename);
+    return rd::Grid::read(filename);
 }
 
 inline rd_grid_ptr load_egrid_with_nested_lgr(
@@ -655,7 +655,7 @@ inline rd_grid_ptr load_egrid_with_nested_lgr(
                                 outer_nx, outer_ny, outer_nz, outer_name,
                                 inner_host_i, inner_host_j, inner_host_k,
                                 inner_nx, inner_ny, inner_nz, inner_name);
-    return read_grid(filename);
+    return rd::Grid::read(filename);
 }
 
 inline rd_grid_ptr load_egrid_with_two_lgrs_and_amalgamated_nnc(
@@ -667,7 +667,7 @@ inline rd_grid_ptr load_egrid_with_two_lgrs_and_amalgamated_nnc(
     write_egrid_with_two_lgrs_and_amalgamated_nnc(
         filename, nx, ny, nz, lgr1_name, host1_i, host1_j, host1_k, lgr2_name,
         host2_i, host2_j, host2_k, nna1, nna2);
-    return read_grid(filename);
+    return rd::Grid::read(filename);
 }
 
 inline rd_grid_ptr load_egrid_with_coarse_groups(const fs::path &filename,
@@ -675,7 +675,7 @@ inline rd_grid_ptr load_egrid_with_coarse_groups(const fs::path &filename,
                                                  size_t nz, const int *corsnum,
                                                  const int *actnum = nullptr) {
     write_egrid_with_coarse_groups(filename, nx, ny, nz, corsnum, actnum);
-    return read_grid(filename);
+    return rd::Grid::read(filename);
 }
 
 inline rd_grid_ptr load_egrid_dual_porosity(const fs::path &filename, size_t nx,
@@ -684,14 +684,14 @@ inline rd_grid_ptr load_egrid_dual_porosity(const fs::path &filename, size_t nx,
                                             const std::vector<int> &nnc1 = {},
                                             const std::vector<int> &nnc2 = {}) {
     write_egrid_dual_porosity(filename, nx, ny, nz, actnum, nnc1, nnc2);
-    return read_grid(filename);
+    return rd::Grid::read(filename);
 }
 
 inline rd_grid_ptr load_egrid_dual_porosity_with_coarse_groups(
     const fs::path &filename, size_t nx, size_t ny, size_t nz,
     const int *actnum, const int *corsnum) {
     write_egrid_dual_porosity(filename, nx, ny, nz, actnum, {}, {}, corsnum);
-    return read_grid(filename);
+    return rd::Grid::read(filename);
 }
 
 /**
@@ -706,13 +706,13 @@ inline rd_grid_ptr load_grid_file_with_lgr_parent(const fs::path &filename,
                                                   const char *parent_name) {
     write_grid_file_with_lgrs(
         filename, 1, 1, 1, {LgrGrid{lgr_name, parent_name, true, 1, 1, 1, 1}});
-    return read_grid(filename);
+    return rd::Grid::read(filename);
 }
 
 inline rd_grid_ptr load_grid_file_with_mapaxes(const fs::path &filename,
                                                const float *mapaxes) {
     write_grid_file_with_mapaxes(filename, mapaxes);
-    return read_grid(filename);
+    return rd::Grid::read(filename);
 }
 
 inline rd_grid_ptr load_grid_file_main_with_lgr(const fs::path &filename,
@@ -720,7 +720,7 @@ inline rd_grid_ptr load_grid_file_main_with_lgr(const fs::path &filename,
                                                 size_t nz) {
     write_grid_file_with_lgrs(filename, nx, ny, nz,
                               {LgrGrid{"LGR1", "", false, 1, 1, 1, 1}});
-    return read_grid(filename);
+    return rd::Grid::read(filename);
 }
 
 /**
@@ -735,12 +735,12 @@ inline rd_grid_ptr load_grid_file_with_nested_lgr(const fs::path &filename,
         filename, 1, 1, 1,
         {LgrGrid{outer_name, "", false, 1, 1, 1, 1},
          LgrGrid{inner_name, outer_name, true, 1, 1, 1, 1}});
-    return read_grid(filename);
+    return rd::Grid::read(filename);
 }
 
 inline rd_grid_ptr load_fegrid_minimal(const fs::path &filename) {
     write_fegrid_minimal(filename);
-    return read_grid(filename);
+    return rd::Grid::read(filename);
 }
 
 struct LabeledGrid {

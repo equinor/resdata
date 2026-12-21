@@ -42,7 +42,7 @@ void test_slice(rd::Grid *grid) {
 }
 
 int main(int argc, char **argv) {
-    rd_grid_ptr grid = read_grid(argv[1]);
+    rd_grid_ptr grid = rd::Grid::read(argv[1]);
     test_slice(grid.get());
     exit(0);
 }

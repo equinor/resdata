@@ -19,7 +19,7 @@ TEST_CASE_METHOD(Tmpdir, "Negative hostnum raises") {
     write_egrid_with_single_lgr(filename, 2, 2, 2, 1, 1, 1, 0, 0, 0, "LGR1",
                                 nullptr, {}, {}, hostnum_override);
 
-    REQUIRE_THROWS(read_grid(filename));
+    REQUIRE_THROWS(rd::Grid::read(filename));
 }
 
 TEST_CASE_METHOD(Tmpdir, "Hostnum bounds are checked for EGRID", "[security]") {
@@ -28,7 +28,7 @@ TEST_CASE_METHOD(Tmpdir, "Hostnum bounds are checked for EGRID", "[security]") {
                                 nullptr, {}, {},
                                 /*hostnum_override=*/1000000);
 
-    REQUIRE_THROWS(read_grid(filename));
+    REQUIRE_THROWS(rd::Grid::read(filename));
 }
 
 TEST_CASE_METHOD(Tmpdir, "Hostnum bounds are checked for GRID") {
@@ -37,7 +37,7 @@ TEST_CASE_METHOD(Tmpdir, "Hostnum bounds are checked for GRID") {
         filename, 1, 1, 1,
         {LgrGrid{"LGR1", "Global", true, 1, 1, 1, /*host_cell=*/10000}});
 
-    REQUIRE_THROWS(read_grid(filename));
+    REQUIRE_THROWS(rd::Grid::read(filename));
 }
 
 TEST_CASE_METHOD(Tmpdir, "Zero nncg raises") {
@@ -46,7 +46,7 @@ TEST_CASE_METHOD(Tmpdir, "Zero nncg raises") {
                                 /*mapaxes=*/nullptr,
                                 /*nncg=*/{0}, /*nncl=*/{1});
 
-    REQUIRE_THROWS(read_grid(filename));
+    REQUIRE_THROWS(rd::Grid::read(filename));
 }
 
 TEST_CASE_METHOD(Tmpdir, "Large nncg raises") {
@@ -54,7 +54,7 @@ TEST_CASE_METHOD(Tmpdir, "Large nncg raises") {
     write_egrid_with_single_lgr(filename, 2, 2, 2, 1, 1, 1, 0, 0, 0, "LGR1",
                                 nullptr, /*nncg=*/{1000000}, {1});
 
-    REQUIRE_THROWS(read_grid(filename));
+    REQUIRE_THROWS(rd::Grid::read(filename));
 }
 
 namespace {
@@ -92,7 +92,7 @@ TEST_CASE_METHOD(Tmpdir, "Wrong size MAPAXES raises for EGRID") {
     size_t bad_size = 7;
     write_egrid_with_sized_mapaxes(filename, 2, 2, 2, bad_size);
 
-    REQUIRE_THROWS_WITH(read_grid(filename),
+    REQUIRE_THROWS_WITH(rd::Grid::read(filename),
                         Catch::Matchers::ContainsSubstring("MAPAXES"));
 }
 
@@ -102,6 +102,6 @@ TEST_CASE_METHOD(Tmpdir, "Wrong size CORSNUM raises for EGRID") {
     size_t bad_size = 7;
     write_egrid_with_sized_corsnum(filename, nx, ny, nz, bad_size);
 
-    REQUIRE_THROWS_WITH(read_grid(filename),
+    REQUIRE_THROWS_WITH(rd::Grid::read(filename),
                         Catch::Matchers::ContainsSubstring("CORSNUM"));
 }
