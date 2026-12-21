@@ -11,6 +11,7 @@
 
 #include <resdata/rd_coarse_cell.hpp>
 #include <resdata/rd_kw.hpp>
+#include <resdata/rd_kw_magic.hpp>
 #include <resdata/nnc_info.hpp>
 #include <resdata/rd_util.hpp>
 #include <vector>
@@ -434,7 +435,9 @@ public:
 
     std::unique_ptr<rd::KW> alloc_actnum_kw() const;
 
-    bool dual_grid() const;
+    bool dual_grid() const {
+        return this->dualp_flag != FILEHEAD_SINGLE_POROSITY;
+    }
 
     bool cell_regular1(size_t global_index);
 
