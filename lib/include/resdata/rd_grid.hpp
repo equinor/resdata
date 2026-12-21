@@ -71,6 +71,10 @@ public:
         may be shorter than cells; cells beyond its end are not part of an
         lgr. The grids are owned by the main grid. */
     std::vector<const rd::Grid *> cell_lgrs;
+    /** The one based global index of the host cell of each lgr cell as in the
+        HOSTNUM keyword, indexed by global index. Values below one, and cells
+        beyond the end of the vector, have no host cell. */
+    std::vector<int> hostnum;
 
     std::optional<std::string>
         parent_name; /* the name of the parent for a nested lgr
@@ -160,6 +164,13 @@ public:
 
     size_t get_zcorn_size() const {
         return RD_GRID_ZCORN_SIZE(this->nx, this->ny, this->nz);
+    }
+
+    std::optional<size_t> get_host_cell(size_t global_index) const {
+        if (global_index < this->hostnum.size() &&
+            this->hostnum[global_index] > 0)
+            return static_cast<size_t>(this->hostnum[global_index] - 1);
+        return std::nullopt;
     }
 
     bool have_coarse_cells() const { return !this->coarse_cells.empty(); }
