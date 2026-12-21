@@ -483,6 +483,15 @@ static double C(double *r, int f1, int f2, int f3) {
     }
 }
 
+/** Sets element index of a vector that may be shorter than the number of
+    cells, growing it with default constructed elements as necessary. */
+template <typename T>
+static void set_at(std::vector<T> &values, size_t index, T value) {
+    if (values.size() <= index)
+        values.resize(index + 1);
+    values[index] = std::move(value);
+}
+
 struct rd::Cell {
     rd::Point center{};
     rd::Point corner_list[8]{};
@@ -491,8 +500,6 @@ struct rd::Cell {
     std::optional<size_t> active_index
         [2]; /* [0]: The active matrix index; [1]: the active fracture index.
                 nullopt when the cell is not active. */
-    const rd::Grid *
-        lgr; /* if this cell is part of an lgr; this will point to a grid instance for that lgr; NULL if not part of lgr. */
     std::optional<size_t>
         host_cell; /* the global index of the host cell for an lgr cell, std::nullopt for normal cells. */
     std::optional<int>
@@ -504,7 +511,7 @@ struct rd::Cell {
         necessarily accessed beyond this constructor. In general not all cells
         will have a coords/corners section in the grid file. */
     explicit Cell(bool init_valid)
-        : active(CELL_NOT_ACTIVE), lgr(NULL), host_cell(std::nullopt),
+        : active(CELL_NOT_ACTIVE), host_cell(std::nullopt),
           coarse_group(std::nullopt),
           cell_flags(init_valid ? CELL_FLAG_VALID : 0) {}
 
@@ -799,6 +806,12 @@ struct rd::Cell {
         return fabs(volume);
     }
 };
+
+static void check_cell_index(const rd::Grid *grid, size_t global_index) {
+    if (global_index >= grid->cells.size())
+        throw std::out_of_range(fmt::format("cell index {} out of range [0,{})",
+                                            global_index, grid->cells.size()));
+}
 
 rd::Grid::~Grid() = default;
 
@@ -1339,15 +1352,19 @@ static rd::Grid *add_lgr(rd::Grid *main_grid, rd_grid_ptr lgr_grid) {
     return ptr;
 }
 
+static void set_cell_lgr(rd::Grid *host_grid, size_t global_index,
+                         const rd::Grid *lgr_grid) {
+    check_cell_index(host_grid, global_index);
+    set_at(host_grid->cell_lgrs, global_index, lgr_grid);
+}
+
 static void install_lgr_common(rd::Grid *host_grid, rd::Grid *lgr_grid) {
     host_grid->children[lgr_grid->name] = lgr_grid;
     lgr_grid->parent_grid = host_grid;
 }
 
 /** this function will set the lgr pointer of the relevant cells in the
-    host grid to point to the lgr_grid. observe that the rd::Cell
-    instances do *not* own the lgr_grid - all lgr_grid instances are
-    owned by the main grid. */
+    host grid to point to the lgr_grid. */
 static void install_lgr_EGRID(rd::Grid *host_grid, rd::Grid *lgr_grid,
                               const int *hostnum) {
     for (size_t i = 0; i < lgr_grid->size; i++) {
@@ -1358,9 +1375,7 @@ static void install_lgr_EGRID(rd::Grid *host_grid, rd::Grid *lgr_grid,
                 "HOSTNUM: host cell must be positive, got {}", hostnum[i]));
         const size_t host_index = static_cast<size_t>(hostnum[i] - 1);
         rd::Cell &lgr_cell = lgr_grid->cells.at(i);
-        rd::Cell &host_cell = host_grid->cells.at(host_index);
-
-        host_cell.lgr = lgr_grid;
+        set_cell_lgr(host_grid, host_index, lgr_grid);
         lgr_cell.host_cell = host_index;
     }
     install_lgr_common(host_grid, lgr_grid);
@@ -1369,8 +1384,8 @@ static void install_lgr_EGRID(rd::Grid *host_grid, rd::Grid *lgr_grid,
 /** similar to rd_grid_install_lgr_egrid for grid based instances. */
 static void install_lgr_GRID(rd::Grid *host_grid, rd::Grid *lgr_grid) {
     for (const rd::Cell &lgr_cell : lgr_grid->cells) {
-        rd::Cell &host_cell = host_grid->cells.at(lgr_cell.host_cell.value());
-        host_cell.lgr = lgr_grid;
+        const size_t host_index = lgr_cell.host_cell.value();
+        set_cell_lgr(host_grid, host_index, lgr_grid);
     }
     install_lgr_common(host_grid, lgr_grid);
 }
@@ -2901,7 +2916,9 @@ void rd::Grid::assert_main_grid() const {
 }
 
 const rd::Grid *rd::Grid::get_cell_lgr1(size_t global_index) const {
-    return this->cells.at(global_index).lgr;
+    check_cell_index(this, global_index);
+    return global_index < this->cell_lgrs.size() ? this->cell_lgrs[global_index]
+                                                 : nullptr;
 }
 
 const char *rd::Grid::iget_lgr_name(size_t lgr_index) const {

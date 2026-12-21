@@ -67,6 +67,10 @@ public:
         inv_fracture_index_map; /* For fractures: this is list of total_active elements
                                    - which point back to the index_map. */
     std::vector<Cell> cells;
+    /** The lgr covering each host cell, indexed by global index. The vector
+        may be shorter than cells; cells beyond its end are not part of an
+        lgr. The grids are owned by the main grid. */
+    std::vector<const rd::Grid *> cell_lgrs;
 
     std::optional<std::string>
         parent_name; /* the name of the parent for a nested lgr
