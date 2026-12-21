@@ -11,7 +11,7 @@
 
 int main(int argc, char **argv) {
     const char *grid_file = argv[1];
-    rd_grid_ptr rd_grid = read_grid(grid_file);
+    rd_grid_ptr rd_grid = rd::Grid::read(grid_file);
     auto rd_file = rd::File::open(grid_file);
 
     rd_grid->test_lgr_consistency();

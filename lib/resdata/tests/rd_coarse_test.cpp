@@ -59,7 +59,7 @@ int main(int argc, char **argv) {
     std::string init_file =
         rd::filename(case_path, FileType::INIT, false, 0).string();
 
-    rd_grid_ptr GRID = read_grid(egrid_file);
+    rd_grid_ptr GRID = rd::Grid::read(egrid_file);
     std::unique_ptr<rd::File> RST_file = rd::File::open(rst_file);
     std::unique_ptr<rd::File> INIT_file = rd::File::open(init_file);
 

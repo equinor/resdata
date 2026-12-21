@@ -20,7 +20,7 @@ void test_dxdydz(const std::string &grid_fname, const std::string &init_fname) {
     double eps_x = 1e-4;
     double eps_y = 1e-4;
     double eps_z = 1e-3;
-    rd_grid_ptr grid = read_grid(grid_fname);
+    rd_grid_ptr grid = rd::Grid::read(grid_fname);
     if (!grid) {
         std::cerr << "Could not open " << grid_fname << std::endl;
         exit(-1);

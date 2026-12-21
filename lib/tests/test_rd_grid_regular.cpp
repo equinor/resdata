@@ -92,7 +92,7 @@ TEST_CASE_METHOD(Tmpdir, "Test format writing grid", "[unittest]") {
                 REQUIRE(util_fmt_bit8(filename.string().c_str()));
             }
             THEN("Reading that grid gives equal grid") {
-                auto read = read_grid(filename);
+                auto read = rd::Grid::read(filename);
 
                 REQUIRE(rd_grid->compare(read.get(), false, false, true));
             }
@@ -107,7 +107,7 @@ TEST_CASE_METHOD(Tmpdir, "Test format writing grid", "[unittest]") {
                     !util_fmt_bit8((dirname / "CASE.EGRID").string().c_str()));
             }
             THEN("Reading that grid gives equal grid") {
-                auto read = read_grid(filename);
+                auto read = rd::Grid::read(filename);
                 REQUIRE(rd_grid->compare(read.get(), false, false, true));
             }
         }
@@ -519,8 +519,8 @@ TEST_CASE("Test utility functions on a regular grid", "[unittest]") {
     }
 }
 
-TEST_CASE_METHOD(Tmpdir, "rd_grid_load_case", "[unittest]") {
-    // rd_grid_load_case accepts a variety of path-like inputs and tries to
+TEST_CASE_METHOD(Tmpdir, "rd::Grid::load_case", "[unittest]") {
+    // rd::Grid::load_case accepts a variety of path-like inputs and tries to
     // resolve them to a grid file. To distinguish which file is
     // actually loaded we populate the temporary directory with grids of
     // distinct dimensions and compare the loaded grid to the expected one.
@@ -541,11 +541,10 @@ TEST_CASE_METHOD(Tmpdir, "rd_grid_load_case", "[unittest]") {
     grid_3x3x3->fwrite_GRID2(only_grid_path.string().c_str(),
                              UnitSystem::METRIC);
     write_fegrid_minimal(fegrid_path);
-    auto read_fegrid = read_grid(fegrid_path);
+    auto read_fegrid = rd::Grid::read(fegrid_path);
 
     auto load_and_compare = [](const fs::path &case_path, rd::Grid *expected) {
-        auto loaded =
-            rd_grid_ptr(rd_grid_load_case(case_path.string().c_str()));
+        auto loaded = rd::Grid::load_case(case_path.string());
         REQUIRE(loaded != nullptr);
         REQUIRE(loaded->compare(expected, true, true, true));
     };
@@ -594,15 +593,13 @@ TEST_CASE_METHOD(Tmpdir, "rd_grid_load_case", "[unittest]") {
     GIVEN("A path that does not correspond to any grid on disc") {
         auto missing_path = dirname / "NOPE";
         THEN("no grid is returned") {
-            REQUIRE(rd_grid_load_case(missing_path.string().c_str()) ==
-                    nullptr);
+            REQUIRE(rd::Grid::load_case(missing_path.string()) == nullptr);
         }
 
         AND_GIVEN("a path with a grid-like extension that does not exist") {
             auto missing_egrid = dirname / "DOES_NOT_EXIST.EGRID";
             THEN("no grid is returned") {
-                REQUIRE(rd_grid_load_case(missing_egrid.string().c_str()) ==
-                        nullptr);
+                REQUIRE(rd::Grid::load_case(missing_egrid.string()) == nullptr);
             }
         }
     }
@@ -649,16 +646,14 @@ TEST_CASE_METHOD(Tmpdir, "rd_grid_load_case", "[unittest]") {
     GIVEN("A direct path to a non-existing .EGRID file") {
         auto missing_egrid = dirname / "MISSING.EGRID";
         THEN("no grid is returned") {
-            REQUIRE(rd_grid_load_case(missing_egrid.string().c_str()) ==
-                    nullptr);
+            REQUIRE(rd::Grid::load_case(missing_egrid.string()) == nullptr);
         }
     }
 
     GIVEN("A direct path to a non-existing .FEGRID file") {
         auto missing_fegrid = dirname / "MISSING.FEGRID";
         THEN("no grid is returned") {
-            REQUIRE(rd_grid_load_case(missing_fegrid.string().c_str()) ==
-                    nullptr);
+            REQUIRE(rd::Grid::load_case(missing_fegrid.string()) == nullptr);
         }
     }
 
@@ -674,7 +669,7 @@ TEST_CASE_METHOD(Tmpdir, "rd_grid_load_case", "[unittest]") {
             ofs << "formatted restart stub";
         }
         THEN("no grid is returned even though an unformatted .EGRID exists") {
-            REQUIRE(rd_grid_load_case(funrst_path.string().c_str()) == nullptr);
+            REQUIRE(rd::Grid::load_case(funrst_path.string()) == nullptr);
         }
     }
 
@@ -699,7 +694,7 @@ TEST_CASE_METHOD(Tmpdir, "rd_grid_load_case", "[unittest]") {
             std::ofstream ofs(fgrid);
             ofs << "stub";
         }
-        auto expected = read_grid(fegrid);
+        auto expected = rd::Grid::read(fegrid);
         THEN("the .FEGRID is preferred over the .FGRID") {
             load_and_compare(basename, expected.get());
         }

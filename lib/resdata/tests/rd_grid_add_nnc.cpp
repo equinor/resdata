@@ -48,7 +48,7 @@ void simple_test() {
     {
         rd::util::TestArea ta("simple_nnc");
         grid0->fwrite_EGRID2("TEST.EGRID", UnitSystem::METRIC);
-        rd_grid_ptr grid1 = read_grid("TEST.EGRID");
+        rd_grid_ptr grid1 = rd::Grid::read("TEST.EGRID");
 
         verify_simple_nnc(grid1.get());
     }
@@ -74,7 +74,7 @@ void overwrite_test() {
     {
         rd::util::TestArea ta("overwrite");
         grid0->fwrite_EGRID2("TEST.EGRID", UnitSystem::METRIC);
-        rd_grid_ptr grid1 = read_grid("TEST.EGRID");
+        rd_grid_ptr grid1 = rd::Grid::read("TEST.EGRID");
 
         verify_simple_nnc(grid1.get());
     }
@@ -92,7 +92,7 @@ void list_test() {
     {
         rd::util::TestArea ta("list_test");
         grid0->fwrite_EGRID2("TEST.EGRID", UnitSystem::METRIC);
-        rd_grid_ptr grid1 = read_grid("TEST.EGRID");
+        rd_grid_ptr grid1 = rd::Grid::read("TEST.EGRID");
 
         verify_simple_nnc(grid1.get());
     }

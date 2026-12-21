@@ -37,7 +37,7 @@ PYBIND11_MODULE(_grid, m) {
         "_fread_alloc",
         [](std::string filename, bool apply_mapaxes) {
             return to_capsule(
-                rd_grid_load_case(filename.c_str(), apply_mapaxes));
+                rd::Grid::load_case(filename, apply_mapaxes).release());
         },
         py::return_value_policy::reference);
 

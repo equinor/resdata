@@ -78,7 +78,7 @@ void test_well_point(rd::Grid *grid, const point_type *expected) {
 
 int main(int argc, char **argv) {
     {
-        rd_grid_ptr grid = read_grid(argv[1]);
+        rd_grid_ptr grid = rd::Grid::read(argv[1]);
         auto expected = load_expected(grid.get(), argv[2]);
 
         for (auto &p : expected) {

@@ -5,7 +5,7 @@
 #include <resdata/rd_grid.hpp>
 
 int main(int argc, char **argv) {
-    rd_grid_ptr grid = read_grid(argv[1]);
+    rd_grid_ptr grid = rd::Grid::read(argv[1]);
 
     int num_lgr = grid->get_num_lgr();
     int lgr_index;
