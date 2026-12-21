@@ -448,11 +448,11 @@ explicitly if it matters for the case at hand.
 #define METER_TO_CM_SCALE_FACTOR 100.0
 
 struct rd::Cell {
-    rd::Point center;
-    rd::Point corner_list[8];
+    rd::Point center{};
+    rd::Point corner_list[8]{};
 
     double
-        volume; /* Cache volume - whether it is initialized or not is handled by a cell_flags. */
+        volume{}; /* Cache volume - whether it is initialized or not is handled by a cell_flags. */
     int active;
     std::optional<size_t> active_index
         [2]; /* [0]: The active matrix index; [1]: the active fracture index.
@@ -467,7 +467,46 @@ struct rd::Cell {
     nnc_info_ptr nnc_info{nullptr,
                           &nnc_info_free}; /* Non-neighbour connection info*/
 
-    Cell() = default;
+    /** Observe that when allocating based on a grid file not all cells are
+        necessarily accessed beyond this constructor. In general not all cells
+        will have a coords/corners section in the grid file. */
+    explicit Cell(bool init_valid)
+        : active(CELL_NOT_ACTIVE), lgr(NULL), host_cell(std::nullopt),
+          coarse_group(std::nullopt),
+          cell_flags(init_valid ? CELL_FLAG_VALID : 0) {}
+
+    /** A valid regular cell with its lowest corner at offset, spanned by
+        ivec, jvec and kvec.
+
+        lower layer:   upper layer
+
+        2---3           6---7
+        |   |           |   |
+        0---1           4---5 */
+    Cell(const double *offset, size_t global_index, const double *ivec,
+         const double *jvec, const double *kvec, const int *actnum)
+        : Cell(true) {
+        corner_list[0].set(offset[0], offset[1], offset[2]); // Point 0
+
+        corner_list[1] = corner_list[0]; // Point 1
+        corner_list[1] += rd::Point{ivec[0], ivec[1], ivec[2]};
+
+        corner_list[2] = corner_list[0]; // Point 2
+        corner_list[2] += rd::Point{jvec[0], jvec[1], jvec[2]};
+
+        corner_list[3] = corner_list[1]; // Point 3
+        corner_list[3] += rd::Point{jvec[0], jvec[1], jvec[2]};
+
+        for (size_t i = 0; i < 4; i++) {
+            corner_list[i + 4] = corner_list[i]; // Point 4-7
+            corner_list[i + 4] += rd::Point{kvec[0], kvec[1], kvec[2]};
+        }
+
+        if (actnum != NULL)
+            active = actnum[global_index];
+        else
+            active = CELL_ACTIVE;
+    }
     ~Cell() = default;
     Cell(Cell &&) = default;
     Cell &operator=(Cell &&) = default;
@@ -703,23 +742,6 @@ static int rd_cell_get_twist(const rd::Cell &cell) {
     return twist_count;
 }
 
-/** Observe that when allocating based on a grid file not all cells are
-    necessarily accessed beyond this function. In general not all cells
-    will have a coords/corners section in the grid file. */
-static void rd_cell_init(rd::Cell *cell, bool init_valid) {
-    cell->active = CELL_NOT_ACTIVE;
-    cell->lgr = NULL;
-    cell->host_cell = std::nullopt;
-    cell->coarse_group = std::nullopt;
-    cell->cell_flags = 0;
-    cell->active_index[MATRIX_INDEX] = std::nullopt;
-    cell->active_index[FRACTURE_INDEX] = std::nullopt;
-    if (init_valid)
-        cell->cell_flags = CELL_FLAG_VALID;
-
-    cell->nnc_info.reset();
-}
-
 static void rd_cell_set_center(rd::Cell &cell) {
     cell.center.set(0, 0, 0);
     for (auto &c : cell.corner_list)
@@ -801,38 +823,6 @@ static double rd_cell_get_volume(const rd::Cell &cell) {
     return fabs(volume);
 }
 
-/** lower layer:   upper layer
-
-    2---3           6---7
-    |   |           |   |
-    0---1           4---5 */
-static void rd_cell_init_regular(rd::Cell &cell, const double *offset,
-                                 size_t global_index, const double *ivec,
-                                 const double *jvec, const double *kvec,
-                                 const int *actnum) {
-    cell.corner_list[0].set(offset[0], offset[1],
-                            offset[2]); // Point 0
-
-    cell.corner_list[1] = cell.corner_list[0]; // Point 1
-    cell.corner_list[1] += rd::Point{ivec[0], ivec[1], ivec[2]};
-
-    cell.corner_list[2] = cell.corner_list[0]; // Point 2
-    cell.corner_list[2] += rd::Point{jvec[0], jvec[1], jvec[2]};
-
-    cell.corner_list[3] = cell.corner_list[1]; // Point 3
-    cell.corner_list[3] += rd::Point{jvec[0], jvec[1], jvec[2]};
-
-    for (size_t i = 0; i < 4; i++) {
-        cell.corner_list[i + 4] = cell.corner_list[i]; // Point 4-7
-        cell.corner_list[i + 4] += rd::Point{kvec[0], kvec[1], kvec[2]};
-    }
-
-    if (actnum != NULL)
-        cell.active = actnum[global_index];
-    else
-        cell.active = CELL_ACTIVE;
-}
-
 /** this function uses heuristics in an attempt to mark cells with
     wrong geometry - see further comments in the function
     rd_cell_taint_cell() which actually does it. */
@@ -887,9 +877,9 @@ rd::Grid::Grid(const rd::Grid *global_grid, UnitSystem unit_system,
     }
 
     // This is the large allocation - which can potentially fail.
-    cells.resize(size);
-    for (auto &cell : cells)
-        rd_cell_init(&cell, init_valid);
+    cells.reserve(size);
+    for (size_t i = 0; i < size; i++)
+        cells.emplace_back(init_valid);
 }
 
 /** i, j and k must already have been validated against the grid dimensions.
@@ -2191,9 +2181,8 @@ static rd::Grid *alloc_regular(size_t nx, size_t ny, size_t nz,
                     grid_offset[2] + di * ivec[2] + dj * jvec[2] +
                         dk * kvec[2]};
 
-                rd::Cell &cell = grid->cells.at(global_index);
-                rd_cell_init_regular(cell, offset, global_index, ivec, jvec,
-                                     kvec, actnum);
+                grid->cells.at(global_index) =
+                    rd::Cell(offset, global_index, ivec, jvec, kvec, actnum);
             }
         }
     }
