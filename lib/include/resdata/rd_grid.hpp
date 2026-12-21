@@ -74,7 +74,14 @@ public:
     /** The one based global index of the host cell of each lgr cell as in the
         HOSTNUM keyword, indexed by global index. Values below one, and cells
         beyond the end of the vector, have no host cell. */
+    /** The one based global index of the host cell of each lgr cell as in the
+        HOSTNUM keyword, indexed by global index. Values below one, and cells
+        beyond the end of the vector, have no host cell. */
     std::vector<int> hostnum;
+    /** The one based coarse group number of each cell as in the CORSNUM
+        keyword, indexed by global index. Values below one, and cells beyond
+        the end of the vector, are not part of a coarse group. */
+    std::vector<int> corsnum;
 
     std::optional<std::string>
         parent_name; /* the name of the parent for a nested lgr
@@ -170,6 +177,13 @@ public:
         if (global_index < this->hostnum.size() &&
             this->hostnum[global_index] > 0)
             return static_cast<size_t>(this->hostnum[global_index] - 1);
+        return std::nullopt;
+    }
+
+    std::optional<int> get_coarse_group(size_t global_index) const {
+        if (global_index < this->corsnum.size() &&
+            this->corsnum[global_index] > 0)
+            return this->corsnum[global_index] - 1;
         return std::nullopt;
     }
 
