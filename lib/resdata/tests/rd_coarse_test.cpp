@@ -17,11 +17,11 @@
 namespace fs = std::filesystem;
 
 void test_coarse_cell(const rd::Grid *grid, rd_coarse_cell_type *cell) {
-    const auto &ijk = rd_coarse_cell_get_box(cell);
+    const auto &ijk = cell->get_box();
     std::optional<size_t> prev_active;
 
     bool first = true;
-    for (size_t gi : rd_coarse_cell_get_index_vector(cell)) {
+    for (size_t gi : cell->get_index_vector()) {
         /* The coordinates are right */
         const auto [i, j, k] = grid->get_ijk1(gi);
         if ((i < ijk[0]) || (i > ijk[1]))
