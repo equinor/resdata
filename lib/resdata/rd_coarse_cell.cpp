@@ -1,13 +1,10 @@
 #include <cstdio>
-#include <cstdlib>
-#include <cstring>
 
 #include <algorithm>
 #include <array>
-#include <memory>
 #include <optional>
-#include <vector>
 #include <stdexcept>
+#include <vector>
 
 #include <ert/util/util.hpp>
 
@@ -78,7 +75,7 @@
 
 
 
-For the example above the rd_coarse_cell datastructure would have the
+For the example above the rd::CoarseCell datastructure would have the
 following content:
 
   ijk           = {0 , 5 , 0 , 4 , k1 , k2 }
@@ -89,72 +86,46 @@ following content:
 
 */
 
-struct rd_coarse_cell_struct {
-    // {i1, i2 , j1 , j2 , k1 , k2}, empty until the first update
-    std::optional<std::array<size_t, 6>> ijk;
-    std::optional<size_t> active_index;
-    std::optional<size_t> active_fracture_index;
-
-    bool __cell_list_sorted;
-    std::vector<size_t> cell_list;
-    std::vector<size_t> active_cells;
-    std::vector<int> active_values;
-};
-
-rd_coarse_cell_ptr rd_coarse_cell_alloc() {
-    rd_coarse_cell_ptr coarse_cell{new rd_coarse_cell_struct,
-                                   rd_coarse_cell_free};
-
-    coarse_cell->ijk = std::nullopt;
-    coarse_cell->active_index = std::nullopt;
-    coarse_cell->active_fracture_index = std::nullopt;
-    coarse_cell->__cell_list_sorted = false;
-    return coarse_cell;
-}
-
-static void rd_coarse_cell_fprintf(const rd_coarse_cell_type *coarse_cell,
-                                   FILE *stream) {
+void rd::CoarseCell::dump(FILE *stream) const {
     fprintf(stream, "Coarse box: \n");
-    if (coarse_cell->ijk) {
-        const auto &ijk = *coarse_cell->ijk;
-        fprintf(stream, "   i             : %3zu - %3zu\n", ijk[0], ijk[1]);
-        fprintf(stream, "   j             : %3zu - %3zu\n", ijk[2], ijk[3]);
-        fprintf(stream, "   k             : %3zu - %3zu\n", ijk[4], ijk[5]);
+    if (this->ijk) {
+        const auto &box = *this->ijk;
+        fprintf(stream, "   i             : %3zu - %3zu\n", box[0], box[1]);
+        fprintf(stream, "   j             : %3zu - %3zu\n", box[2], box[3]);
+        fprintf(stream, "   k             : %3zu - %3zu\n", box[4], box[5]);
     }
     fprintf(stream, "   active_cells  : ");
-    for (size_t cell : coarse_cell->active_cells)
+    for (size_t cell : this->active_cells)
         fprintf(stream, "%5zu ", cell);
     fprintf(stream, "\n   active_values : ");
-    for (int value : coarse_cell->active_values)
+    for (int value : this->active_values)
         fprintf(stream, "%5d ", value);
     fprintf(stream, "\n");
 }
 
-bool rd_coarse_cell_equal(const rd_coarse_cell_type *coarse_cell1,
-                          const rd_coarse_cell_type *coarse_cell2) {
+bool rd::CoarseCell::equal(const CoarseCell &other) const {
     bool equal = true;
-    if (coarse_cell1->active_index != coarse_cell2->active_index)
+    if (this->active_index != other.active_index)
         equal = false;
 
-    if (coarse_cell1->active_fracture_index !=
-        coarse_cell2->active_fracture_index)
+    if (this->active_fracture_index != other.active_fracture_index)
         equal = false;
 
     if (equal)
-        equal = coarse_cell1->ijk == coarse_cell2->ijk;
+        equal = this->ijk == other.ijk;
 
     if (equal)
-        equal = coarse_cell1->active_cells == coarse_cell2->active_cells;
+        equal = this->active_cells == other.active_cells;
 
     if (equal)
-        equal = coarse_cell1->active_values == coarse_cell2->active_values;
+        equal = this->active_values == other.active_values;
 
     if (equal)
-        equal = coarse_cell1->cell_list == coarse_cell2->cell_list;
+        equal = this->cell_list == other.cell_list;
 
     if (!equal) {
-        rd_coarse_cell_fprintf(coarse_cell1, stdout);
-        rd_coarse_cell_fprintf(coarse_cell2, stdout);
+        this->dump(stdout);
+        other.dump(stdout);
     }
 
     return equal;
@@ -165,110 +136,67 @@ bool rd_coarse_cell_equal(const rd_coarse_cell_type *coarse_cell1,
   not checked.
 */
 
-void rd_coarse_cell_update(rd_coarse_cell_type *coarse_cell, size_t i, size_t j,
-                           size_t k, size_t global_index) {
-    if (coarse_cell->ijk) {
-        auto &ijk = *coarse_cell->ijk;
-        ijk[0] = std::min(ijk[0], i);
-        ijk[2] = std::min(ijk[2], j);
-        ijk[4] = std::min(ijk[4], k);
+void rd::CoarseCell::update(size_t i, size_t j, size_t k, size_t global_index) {
+    if (this->ijk) {
+        auto &box = *this->ijk;
+        box[0] = std::min(box[0], i);
+        box[2] = std::min(box[2], j);
+        box[4] = std::min(box[4], k);
 
-        ijk[1] = std::max(ijk[1], i);
-        ijk[3] = std::max(ijk[3], j);
-        ijk[5] = std::max(ijk[5], k);
+        box[1] = std::max(box[1], i);
+        box[3] = std::max(box[3], j);
+        box[5] = std::max(box[5], k);
     } else {
-        coarse_cell->ijk = std::array<size_t, 6>{i, i, j, j, k, k};
+        this->ijk = std::array<size_t, 6>{i, i, j, j, k, k};
     }
 
-    coarse_cell->cell_list.push_back(global_index);
-    coarse_cell->__cell_list_sorted = false;
+    this->cell_list.push_back(global_index);
+    this->cell_list_sorted = false;
 }
 
-void rd_coarse_cell_free(rd_coarse_cell_type *coarse_cell) {
-    delete coarse_cell;
-}
-
-static void rd_coarse_cell_sort(rd_coarse_cell_type *coarse_cell) {
-    if (!coarse_cell->__cell_list_sorted) {
-        std::sort(coarse_cell->cell_list.begin(), coarse_cell->cell_list.end());
-        coarse_cell->__cell_list_sorted = true;
+const std::vector<size_t> &rd::CoarseCell::get_index_vector() {
+    if (!this->cell_list_sorted) {
+        std::sort(this->cell_list.begin(), this->cell_list.end());
+        this->cell_list_sorted = true;
     }
+    return this->cell_list;
 }
 
-const std::vector<size_t> &
-rd_coarse_cell_get_index_vector(rd_coarse_cell_type *coarse_cell) {
-    rd_coarse_cell_sort(coarse_cell);
-    return coarse_cell->cell_list;
+const std::array<size_t, 6> &rd::CoarseCell::get_box() const {
+    if (!this->ijk)
+        throw std::logic_error("CoarseCell::get_box: the coarse cell is empty");
+    return *this->ijk;
 }
 
-const std::array<size_t, 6> &
-rd_coarse_cell_get_box(const rd_coarse_cell_type *coarse_cell) {
-    if (!coarse_cell->ijk)
-        throw std::logic_error(
-            "rd_coarse_cell_get_box: the coarse cell is empty");
-    return *coarse_cell->ijk;
+void rd::CoarseCell::reset_active_index() {
+    this->active_index = std::nullopt;
+    this->active_fracture_index = std::nullopt;
 }
 
-void rd_coarse_cell_reset_active_index(rd_coarse_cell_type *coarse_cell) {
-    coarse_cell->active_index = std::nullopt;
-    coarse_cell->active_fracture_index = std::nullopt;
-}
-
-void rd_coarse_cell_update_index(rd_coarse_cell_type *coarse_cell,
-                                 size_t global_index, size_t *active_index,
-                                 size_t *active_fracture_index,
-                                 int active_value) {
+void rd::CoarseCell::update_index(size_t global_index, size_t &active_index,
+                                  size_t &active_fracture_index,
+                                  int active_value) {
     if (active_value & CELL_ACTIVE_MATRIX) {
-        if (!coarse_cell->active_index) {
-            coarse_cell->active_index = *active_index;
-            (*active_index) += 1;
+        if (!this->active_index) {
+            this->active_index = active_index;
+            active_index += 1;
         }
     }
 
     if (active_value & CELL_ACTIVE_FRACTURE) {
-        if (!coarse_cell->active_fracture_index) {
-            coarse_cell->active_fracture_index = *active_fracture_index;
-            (*active_fracture_index) += 1;
+        if (!this->active_fracture_index) {
+            this->active_fracture_index = active_fracture_index;
+            active_fracture_index += 1;
         }
     }
 
-    coarse_cell->active_cells.push_back(global_index);
-    coarse_cell->active_values.push_back(active_value);
+    this->active_cells.push_back(global_index);
+    this->active_values.push_back(active_value);
 
-    if (coarse_cell->active_values.size() > 1) {
-        if (coarse_cell->active_values[coarse_cell->active_values.size() - 2] !=
-            active_value)
+    if (this->active_values.size() > 1) {
+        if (this->active_values[this->active_values.size() - 2] != active_value)
             throw std::invalid_argument(
                 "coarse cell must have "
                 "all active cells have the same active value");
     }
-}
-
-std::optional<size_t>
-rd_coarse_cell_get_active_index(const rd_coarse_cell_type *coarse_cell) {
-    return coarse_cell->active_index;
-}
-
-std::optional<size_t> rd_coarse_cell_get_active_fracture_index(
-    const rd_coarse_cell_type *coarse_cell) {
-    return coarse_cell->active_fracture_index;
-}
-
-/**
-   Will return the global index of the 'ith active cell in the coarse
-   cell.
-*/
-size_t
-rd_coarse_cell_iget_active_cell_index(const rd_coarse_cell_type *coarse_cell,
-                                      size_t index) {
-    return coarse_cell->active_cells.at(index);
-}
-
-int rd_coarse_cell_iget_active_value(const rd_coarse_cell_type *coarse_cell,
-                                     size_t index) {
-    return coarse_cell->active_values.at(index);
-}
-
-size_t rd_coarse_cell_get_num_active(const rd_coarse_cell_type *coarse_cell) {
-    return coarse_cell->active_cells.size();
 }
