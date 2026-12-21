@@ -439,7 +439,6 @@ explicitly if it matters for the case at hand.
     2 /* Has the center value been calculated. This is by default not done to speed up loading. */
 #define CELL_FLAG_TAINTED                                                      \
     4 /* Keep invalid cells out of real-world calculations with some heuristics.*/
-#define CELL_FLAG_VOLUME 8
 
 #define GET_CELL_FLAG(cell, flag)                                              \
     (((cell->cell_flags & (flag)) == 0) ? false : true)
@@ -488,8 +487,6 @@ struct rd::Cell {
     rd::Point center{};
     rd::Point corner_list[8]{};
 
-    double
-        volume{}; /* Cache volume - whether it is initialized or not is handled by a cell_flags. */
     int active;
     std::optional<size_t> active_index
         [2]; /* [0]: The active matrix index; [1]: the active fracture index.
