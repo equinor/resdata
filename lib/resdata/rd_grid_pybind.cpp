@@ -74,8 +74,7 @@ PYBIND11_MODULE(_grid, m) {
     m.def(
         "_get_named_lgr",
         [](py::handle self, std::string lgr_name) {
-            return to_capsule(
-                from_cwrap<rd::Grid>(self)->get_lgr(lgr_name.c_str()));
+            return to_capsule(from_cwrap<rd::Grid>(self)->get_lgr(lgr_name));
         },
         py::return_value_policy::reference);
     m.def(
@@ -174,7 +173,7 @@ PYBIND11_MODULE(_grid, m) {
         return from_cwrap<rd::Grid>(self)->has_lgr_nr(lgr_nr);
     });
     m.def("_has_named_lgr", [](py::handle self, std::string lgr_name) {
-        return from_cwrap<rd::Grid>(self)->has_lgr(lgr_name.c_str());
+        return from_cwrap<rd::Grid>(self)->has_lgr(lgr_name);
     });
     m.def("_grid_value",
           [](py::handle self, py::handle kw, size_t i, size_t j, size_t k) {

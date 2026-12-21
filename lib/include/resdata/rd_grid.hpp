@@ -396,13 +396,19 @@ public:
 
     /** Return the number of LGR's associated with this main grid
         instance. The main grid is not counted. */
-    size_t get_num_lgr() const;
+    size_t get_num_lgr() const {
+        this->assert_main_grid();
+        return this->LGR_list.size();
+    }
 
     /** The lgr_index has zero offset
         iget_lgr(0) will return the first lgr
         iget_lgr(1) will return the second lgr
         The method throws std::out_of_range if lgr_index is out of bounds. */
-    rd::Grid *iget_lgr(size_t lgr_index) const;
+    rd::Grid *iget_lgr(size_t lgr_index) const {
+        this->assert_main_grid();
+        return this->LGR_list.at(lgr_index).get();
+    }
 
     /** This function returns the lgr with the given lgr_nr. The lgr_nr is
         the fourth element in the GRIDHEAD for EGRID files.  The lgr nr is
@@ -411,7 +417,10 @@ public:
 
         This method can only be used for EGRID files. For GRID files the
         lgr_nr is 0 for all grids. */
-    rd::Grid *get_lgr_from_lgr_nr(size_t lgr_nr) const;
+    rd::Grid *get_lgr_from_lgr_nr(size_t lgr_nr) const {
+        this->assert_main_grid();
+        return this->LGR_list.at(this->lgr_index_map.at(lgr_nr)).get();
+    }
 
     /** This functon will return a a rd_grid instance corresponding to the
         lgr with name lgr_name. The function throws std::out_of_range if no
@@ -419,13 +428,22 @@ public:
         first with has_lgr() if in doubt.
 
         Leading/trailing spaces on lgr_name are stripped prior to the hash lookup. */
-    rd::Grid *get_lgr(const char *__lgr_name) const;
+    rd::Grid *get_lgr(const std::string &lgr_name) const {
+        this->assert_main_grid();
+        return this->LGR_hash.at(rd::strip_spaces(lgr_name));
+    }
 
     /** Returns true/false if the main grid has a a lgr with name
-        __lgr_name. Leading/trailing spaces are stripped before checking. */
-    bool has_lgr(const char *__lgr_name) const;
+        lgr_name. Leading/trailing spaces are stripped before checking. */
+    bool has_lgr(const std::string &lgr_name) const {
+        this->assert_main_grid();
+        return this->LGR_hash.count(rd::strip_spaces(lgr_name)) > 0;
+    }
 
-    bool has_lgr_nr(size_t lgr_nr) const;
+    bool has_lgr_nr(size_t lgr_nr) const {
+        this->assert_main_grid();
+        return this->lgr_index_map.size() > lgr_nr;
+    }
 
     const char *iget_lgr_name(size_t lgr_index) const;
 
@@ -498,5 +516,9 @@ public:
                                    const rd::KW *coord_kw,
                                    const rd::KW *actnum_kw = nullptr,
                                    const rd::KW *mapaxes_kw = nullptr);
+
+private:
+    /** Throws std::invalid_argument unless this is the main grid. */
+    void assert_main_grid() const;
 };
 } // namespace rd
