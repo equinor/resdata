@@ -46,7 +46,7 @@ TEST_CASE("Test unfractured grids", "[unittest]") {
     }
 }
 
-TEST_CASE("rd_grid_alloc_GRDECL_kw with explicit ACTNUM", "[unittest]") {
+TEST_CASE("rd::Grid::read_grdecl with explicit ACTNUM", "[unittest]") {
     const size_t nx = 2, ny = 2, nz = 2;
     rd::KW coord_kw{COORD_KW, RD_GRID_COORD_SIZE(nx, ny), RD_FLOAT};
     std::vector<float> zcorn_data(RD_GRID_ZCORN_SIZE(nx, ny, nz), 0.0f);
@@ -74,8 +74,8 @@ TEST_CASE("rd_grid_alloc_GRDECL_kw with explicit ACTNUM", "[unittest]") {
     actnum_data[0] = 0;
     rd::KW actnum_kw{ACTNUM_KW, std::move(actnum_data)};
 
-    auto grid = rd_grid_ptr(rd_grid_alloc_GRDECL_kw(
-        nx, ny, nz, &zcorn_kw, &coord_kw, &actnum_kw, NULL));
+    auto grid =
+        rd::Grid::read_grdecl(nx, ny, nz, &zcorn_kw, &coord_kw, &actnum_kw);
     REQUIRE(grid != nullptr);
     REQUIRE(grid->get_active_size() == size - 1);
 }

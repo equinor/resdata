@@ -187,8 +187,7 @@ inline ERT::FortIO make_fortio_writer(const fs::path &filename,
 inline rd_grid_ptr build_grdecl_grid(size_t nx, size_t ny, size_t nz,
                                      rd::KW *zcorn, rd::KW *coord,
                                      rd::KW *actnum = nullptr) {
-    return rd_grid_ptr(
-        rd_grid_alloc_GRDECL_kw(nx, ny, nz, zcorn, coord, actnum, nullptr));
+    return rd::Grid::read_grdecl(nx, ny, nz, zcorn, coord, actnum);
 }
 
 inline void set_pillar(std::vector<float> &coord_data, size_t pillar, float tx,
@@ -214,7 +213,7 @@ inline void set_pillar(rd::KW *coord_kw, size_t pillar, float tx, float ty,
  */
 
 /**
- * Generates a grid, using the rd_grid_alloc_GRDECL_kw constructor,
+ * Generates a grid, using rd::Grid::read_grdecl,
  * with the x,y,z coordinates of the 0th corner of the ijkth cel is
  * i,j,k. In other words this is a grid where the corners are on the
  * whole numbers.
@@ -260,8 +259,7 @@ inline rd_grid_ptr generate_coordkw_grid(
     rd::KW coord_kw{COORD_KW, std::move(coord_data)};
     rd::KW zcorn_kw{ZCORN_KW, std::move(zcorn_data)};
 
-    return rd_grid_ptr(rd_grid_alloc_GRDECL_kw(num_x, num_y, num_z, &zcorn_kw,
-                                               &coord_kw, nullptr, nullptr));
+    return rd::Grid::read_grdecl(num_x, num_y, num_z, &zcorn_kw, &coord_kw);
 }
 
 /**
