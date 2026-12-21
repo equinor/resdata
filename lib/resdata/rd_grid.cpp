@@ -2554,10 +2554,6 @@ bool rd::Grid::cell_contains_xyz1(size_t global_index, double x, double y,
     return cell_contains_xyz3(this, i, j, k, x, y, z);
 }
 
-static void clear_visited(rd::Grid *grid) {
-    grid->visited.assign(grid->size, false);
-}
-
 /** Box coordinates are not inclusive, i.e. [i1,i2) */
 static std::optional<size_t> box_contains_xyz(rd::Grid *grid, size_t i1,
                                               size_t i2, size_t j1, size_t j2,
@@ -2603,7 +2599,7 @@ rd::Grid::get_global_index_from_xyz(double x, double y, double z,
                                     std::optional<size_t> start_index) {
     rd::Point p;
     p.set(x, y, z);
-    clear_visited(this);
+    this->visited.assign(this->size, false);
 
     if (start_index.has_value()) {
         size_t start = start_index.value();
@@ -2828,13 +2824,6 @@ void rd::Grid::export_cell_corners1(size_t global_index, double *x, double *y,
     }
 }
 
-static void get_cell_corner_xyz3(const rd::Grid *grid, size_t i, size_t j,
-                                 size_t k, int corner_nr, double *xpos,
-                                 double *ypos, double *zpos) {
-    const size_t global_index = get_global_index__(grid, i, j, k);
-    grid->get_cell_corner_xyz1(global_index, corner_nr, xpos, ypos, zpos);
-}
-
 void rd::Grid::get_corner_xyz(size_t i, size_t j, size_t k, double *xpos,
                               double *ypos, double *zpos) const {
     if (i > this->nx)
@@ -2866,7 +2855,8 @@ void rd::Grid::get_corner_xyz(size_t i, size_t j, size_t k, double *xpos,
             corner_nr += 4;
         }
 
-        get_cell_corner_xyz3(this, i, j, k, corner_nr, xpos, ypos, zpos);
+        const size_t global_index = get_global_index__(this, i, j, k);
+        this->get_cell_corner_xyz1(global_index, corner_nr, xpos, ypos, zpos);
     }
 }
 
@@ -2887,11 +2877,6 @@ static double get_top1(const rd::Grid *grid, size_t global_index) {
     return depth * 0.25;
 }
 
-static double get_top3(const rd::Grid *grid, size_t i, size_t j, size_t k) {
-    const size_t global_index = get_global_index__(grid, i, j, k);
-    return get_top1(grid, global_index);
-}
-
 /** Returns the depth of the bottom surface of the cell. */
 static double get_bottom1(const rd::Grid *grid, size_t global_index) {
     const rd::Cell &cell = grid->cells.at(global_index);
@@ -2903,11 +2888,6 @@ static double get_bottom1(const rd::Grid *grid, size_t global_index) {
     return depth * 0.25;
 }
 
-static double get_bottom3(const rd::Grid *grid, size_t i, size_t j, size_t k) {
-    const size_t global_index = get_global_index__(grid, i, j, k);
-    return get_bottom1(grid, global_index);
-}
-
 std::variant<OutsideGrid, size_t> rd::Grid::locate_depth(double depth, size_t i,
                                                          size_t j) const {
     if (depth < this->get_top2(i, j))
@@ -2916,11 +2896,11 @@ std::variant<OutsideGrid, size_t> rd::Grid::locate_depth(double depth, size_t i,
         return OutsideGrid::below;
     else {
         size_t k = 0;
-        double bottom = get_top3(this, i, j, k);
+        double bottom = get_top1(this, get_global_index__(this, i, j, k));
 
         while (true) {
             double top = bottom;
-            bottom = get_bottom3(this, i, j, k);
+            bottom = get_bottom1(this, get_global_index__(this, i, j, k));
 
             if ((depth >= top) && (depth < bottom))
                 return k;
@@ -3314,11 +3294,6 @@ float rd::Grid::output_scaling(UnitSystem output_unit) const {
     }
 }
 
-static void fwrite_mapaxes(const rd::Grid *grid, ERT::FortIO &fortio) {
-    if (auto mapaxes_kw = grid->alloc_mapaxes_kw())
-        (*mapaxes_kw)->fwrite(fortio);
-}
-
 static void fwrite_mapunits(ERT::FortIO &fortio, UnitSystem output_unit) {
     std::unique_ptr<rd::KW> mapunits_kw = alloc_mapunits_kw(output_unit);
     mapunits_kw->fwrite(fortio);
@@ -3327,16 +3302,6 @@ static void fwrite_mapunits(ERT::FortIO &fortio, UnitSystem output_unit) {
 static void fwrite_gridunits(ERT::FortIO &fortio, UnitSystem output_unit) {
     std::unique_ptr<rd::KW> gridunits_kw = alloc_gridunits_kw(output_unit);
     gridunits_kw->fwrite(fortio);
-}
-
-static void fwrite_main_GRID_headers(const rd::Grid *rd_grid,
-                                     ERT::FortIO &fortio,
-                                     UnitSystem output_unit) {
-    fwrite_mapunits(fortio, output_unit);
-
-    fwrite_mapaxes(rd_grid, fortio);
-
-    fwrite_gridunits(fortio, output_unit);
 }
 
 static void fwrite_GRID__(const rd::Grid *grid, int coords_size,
@@ -3354,8 +3319,14 @@ static void fwrite_GRID__(const rd::Grid *grid, int coords_size,
                            "nz")}}
         .fwrite(fortio);
 
-    if (grid->parent_grid == NULL)
-        fwrite_main_GRID_headers(grid, fortio, output_unit);
+    if (grid->parent_grid == NULL) {
+        fwrite_mapunits(fortio, output_unit);
+
+        if (auto mapaxes_kw = grid->alloc_mapaxes_kw())
+            (*mapaxes_kw)->fwrite(fortio);
+
+        fwrite_gridunits(fortio, output_unit);
+    }
 
     rd::KW{RADIAL_KW, {"FALSE"}}.fwrite(fortio);
 
@@ -3448,16 +3419,10 @@ static void fwrite_main_EGRID_header(const rd::Grid *grid, ERT::FortIO &fortio,
 
     fwrite_mapunits(fortio, output_unit);
 
-    fwrite_mapaxes(grid, fortio);
+    if (auto mapaxes_kw = grid->alloc_mapaxes_kw())
+        (*mapaxes_kw)->fwrite(fortio);
 
     fwrite_gridunits(fortio, output_unit);
-}
-
-static void fwrite_gridhead_kw(size_t nx, size_t ny, size_t nz, size_t grid_nr,
-                               ERT::FortIO &fortio) {
-    std::unique_ptr<rd::KW> gridhead_kw =
-        alloc_gridhead_kw(nx, ny, nz, grid_nr);
-    gridhead_kw->fwrite(fortio);
 }
 
 static std::optional<size_t> get_bottom_valid_index(const rd::Grid *grid,
@@ -3848,7 +3813,8 @@ static void fwrite_EGRID__(rd::Grid *grid, ERT::FortIO &fortio,
         }
     }
 
-    fwrite_gridhead_kw(grid->nx, grid->ny, grid->nz, grid->lgr_nr, fortio);
+    alloc_gridhead_kw(grid->nx, grid->ny, grid->nz, grid->lgr_nr)
+        ->fwrite(fortio);
     // Writing main grid data
     {
         assert_coord_kw(grid);
