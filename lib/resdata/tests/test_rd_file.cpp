@@ -47,7 +47,8 @@ void test_truncated() {
     rd::util::TestArea ta("truncate_file");
     size_t num_kw{};
     {
-        rd_grid_ptr grid = make_rectangular_grid(20, 20, 20, 1, 1, 1, NULL);
+        rd_grid_ptr grid =
+            rd::Grid::make_rectangular(20, 20, 20, 1, 1, 1, nullptr);
         grid->fwrite_EGRID("TEST.EGRID", UnitSystem::METRIC);
     }
     {
@@ -72,7 +73,8 @@ void test_mixed_case() {
     rd::util::TestArea ta("mixed_case_file");
     size_t num_kw{};
     {
-        rd_grid_ptr grid = make_rectangular_grid(20, 20, 20, 1, 1, 1, NULL);
+        rd_grid_ptr grid =
+            rd::Grid::make_rectangular(20, 20, 20, 1, 1, 1, nullptr);
         grid->fwrite_EGRID("TESTcase.EGRID", UnitSystem::METRIC);
     }
     {

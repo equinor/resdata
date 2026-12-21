@@ -43,7 +43,7 @@ void test_OK(const rd::Grid *grid) {
 }
 
 int main(int argc, char **argv) {
-    rd_grid_ptr grid = make_rectangular_grid(10, 10, 10, 1, 1, 1, NULL);
+    rd_grid_ptr grid = rd::Grid::make_rectangular(10, 10, 10, 1, 1, 1, nullptr);
 
     test_invalid(grid.get());
     test_OK(grid.get());

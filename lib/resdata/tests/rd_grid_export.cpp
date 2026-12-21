@@ -59,7 +59,8 @@ int main(int argc, char **argv) {
         const char *test_grid = "TEST.EGRID";
         const char *grid_file;
         if (argc == 1) {
-            rd_grid_ptr grid = make_rectangular_grid(4, 4, 2, 1, 1, 1, NULL);
+            rd_grid_ptr grid =
+                rd::Grid::make_rectangular(4, 4, 2, 1, 1, 1, nullptr);
             grid_file = test_grid;
             grid->fwrite_EGRID(grid_file, UnitSystem::METRIC);
         } else

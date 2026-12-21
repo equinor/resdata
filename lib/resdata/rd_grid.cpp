@@ -2194,21 +2194,14 @@ static rd::Grid *alloc_regular(size_t nx, size_t ny, size_t nz,
     return grid.release();
 }
 
-/** This function will allocate a new rectangular grid with dimensions
-    nx x ny x nz. The cells in the grid are rectangular with dimensions
-    dx x dy x dz.
-
-    The actnum argument should be a pointer to an integer array of
-    length nx*ny*nz where actnum[i + j*nx + k*nx*ny] == 1 for active
-    cells and 0 for inactive cells. The actnum array can be NULL, in
-    which case all cells will be active. */
-rd::Grid *rd_grid_alloc_rectangular(size_t nx, size_t ny, size_t nz, double dx,
-                                    double dy, double dz, const int *actnum) {
+rd_grid_ptr rd::Grid::make_rectangular(size_t nx, size_t ny, size_t nz,
+                                       double dx, double dy, double dz,
+                                       const int *actnum) {
     const double ivec[3] = {dx, 0, 0};
     const double jvec[3] = {0, dy, 0};
     const double kvec[3] = {0, 0, dz};
 
-    return alloc_regular(nx, ny, nz, ivec, jvec, kvec, actnum);
+    return rd_grid_ptr(alloc_regular(nx, ny, nz, ivec, jvec, kvec, actnum));
 }
 
 /** Will load the grid corresponding to the input @input_case;
@@ -3893,12 +3886,6 @@ void rd::Grid::export_index(int *global_index, int *index_data,
                         active_index ? static_cast<int>(*active_index) : -1;
                 }
             }
-}
-
-rd_grid_ptr make_rectangular_grid(size_t nx, size_t ny, size_t nz, double dx,
-                                  double dy, double dz, const int *actnum) {
-    return rd_grid_ptr(
-        rd_grid_alloc_rectangular(nx, ny, nz, dx, dy, dz, actnum));
 }
 
 /** This function will allocate a rd_grid instance. As input it takes

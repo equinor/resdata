@@ -4,7 +4,7 @@
  * A "regular" grid is a rectangular corner-point grid with axis-aligned unit
  * cells and no additional features (no LGRs, no NNCs, no coarse groups, no
  * dual porosity, no MAPAXES). This is the kind of grid produced by
- * rd_grid_alloc_rectangular().
+ * rd::Grid::make_rectangular().
  */
 
 #include <catch2/catch_test_macros.hpp>
@@ -32,7 +32,7 @@
 
 TEST_CASE("Test unfractured grids", "[unittest]") {
     GIVEN("An unfractured grid") {
-        auto grid = make_rectangular_grid(21, 11, 12, 1, 2, 3, NULL);
+        auto grid = rd::Grid::make_rectangular(21, 11, 12, 1, 2, 3, nullptr);
 
         REQUIRE(grid->get_nactive_fracture() == 0);
 
@@ -82,7 +82,7 @@ TEST_CASE("rd_grid_alloc_GRDECL_kw with explicit ACTNUM", "[unittest]") {
 
 TEST_CASE_METHOD(Tmpdir, "Test format writing grid", "[unittest]") {
     GIVEN("A regular Grid") {
-        auto rd_grid = make_rectangular_grid(5, 5, 5, 1, 1, 1, nullptr);
+        auto rd_grid = rd::Grid::make_rectangular(5, 5, 5, 1, 1, 1, nullptr);
 
         WHEN("Writing that file as FEGRID") {
             auto filename = (dirname / "CASE.FEGRID");
@@ -124,7 +124,8 @@ TEST_CASE_METHOD(Tmpdir, "Test format writing grid", "[unittest]") {
 TEST_CASE("Test utility functions on a regular grid", "[unittest]") {
     GIVEN("A regular grid") {
         int actnum_data[] = {1, 1, 1, 1, 0, 1, 1, 1};
-        auto grid = make_rectangular_grid(2, 2, 2, 1.0, 2.0, 3.0, actnum_data);
+        auto grid =
+            rd::Grid::make_rectangular(2, 2, 2, 1.0, 2.0, 3.0, actnum_data);
 
         SECTION("Grid dimension") {
             REQUIRE(grid->get_nx() == 2);
@@ -524,9 +525,9 @@ TEST_CASE_METHOD(Tmpdir, "rd::Grid::load_case", "[unittest]") {
     // resolve them to a grid file. To distinguish which file is
     // actually loaded we populate the temporary directory with grids of
     // distinct dimensions and compare the loaded grid to the expected one.
-    auto grid_5x5x5 = make_rectangular_grid(5, 5, 5, 1, 1, 1, nullptr);
-    auto grid_2x2x2 = make_rectangular_grid(2, 2, 2, 1, 1, 1, nullptr);
-    auto grid_3x3x3 = make_rectangular_grid(3, 3, 3, 1, 1, 1, nullptr);
+    auto grid_5x5x5 = rd::Grid::make_rectangular(5, 5, 5, 1, 1, 1, nullptr);
+    auto grid_2x2x2 = rd::Grid::make_rectangular(2, 2, 2, 1, 1, 1, nullptr);
+    auto grid_3x3x3 = rd::Grid::make_rectangular(3, 3, 3, 1, 1, 1, nullptr);
 
     auto case_basename = dirname / "CASE";
     auto egrid_path = dirname / "CASE.EGRID";

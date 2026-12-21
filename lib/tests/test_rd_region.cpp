@@ -14,7 +14,7 @@ size_t num_selected(rd_region_type *region) {
 }
 
 TEST_CASE("rd_region", "[rd_region]") {
-    rd_grid_ptr grid = make_rectangular_grid(10, 10, 10, 1, 1, 1, NULL);
+    rd_grid_ptr grid = rd::Grid::make_rectangular(10, 10, 10, 1, 1, 1, nullptr);
 
     SECTION("Allocate with preselect true") {
         rd_region_type *region = rd_region_alloc(grid.get(), true);

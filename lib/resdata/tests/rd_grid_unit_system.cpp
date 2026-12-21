@@ -9,7 +9,7 @@
 #include <resdata/rd_util.hpp>
 
 void test_EGRID(const char *filename, UnitSystem unit_system) {
-    rd_grid_ptr grid = make_rectangular_grid(4, 4, 2, 1, 1, 1, NULL);
+    rd_grid_ptr grid = rd::Grid::make_rectangular(4, 4, 2, 1, 1, 1, nullptr);
     grid->fwrite_EGRID(filename, unit_system);
 
     rd_grid_ptr grid2 = rd::Grid::read(filename);
@@ -17,7 +17,7 @@ void test_EGRID(const char *filename, UnitSystem unit_system) {
 }
 
 void test_GRID(const char *filename, UnitSystem unit_system) {
-    rd_grid_ptr grid = make_rectangular_grid(4, 4, 2, 1, 1, 1, NULL);
+    rd_grid_ptr grid = rd::Grid::make_rectangular(4, 4, 2, 1, 1, 1, nullptr);
     grid->fwrite_GRID2(filename, unit_system);
 
     rd_grid_ptr grid2 = rd::Grid::read(filename);

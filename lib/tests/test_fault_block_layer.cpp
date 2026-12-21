@@ -9,7 +9,7 @@
 #include <memory>
 
 static rd_grid_ptr make_grid(size_t nx, size_t ny, size_t nz) {
-    return make_rectangular_grid(nx, ny, nz, 1, 1, 1, nullptr);
+    return rd::Grid::make_rectangular(nx, ny, nz, 1, 1, 1, nullptr);
 }
 
 static std::unique_ptr<fault_block_layer_type,

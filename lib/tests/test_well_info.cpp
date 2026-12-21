@@ -94,7 +94,7 @@ void write_restart_file(const std::string &path, const RestartLayout &layout) {
 TEST_CASE_METHOD(Tmpdir,
                  "restart file without IWEL loads zero wells (non-unified)",
                  "[well][well_info]") {
-    auto grid = make_rectangular_grid(3, 3, 3, 1.0, 1.0, 1.0, nullptr);
+    auto grid = rd::Grid::make_rectangular(3, 3, 3, 1.0, 1.0, 1.0, nullptr);
     auto path = (dirname / "CASE.X0000").string();
 
     RestartLayout layout;
@@ -109,7 +109,7 @@ TEST_CASE_METHOD(Tmpdir,
 
 TEST_CASE_METHOD(Tmpdir, "restart file without IWEL loads zero wells (unified)",
                  "[well][well_info]") {
-    auto grid = make_rectangular_grid(3, 3, 3, 1.0, 1.0, 1.0, nullptr);
+    auto grid = rd::Grid::make_rectangular(3, 3, 3, 1.0, 1.0, 1.0, nullptr);
     auto path = (dirname / "CASE.UNRST").string();
 
     RestartLayout layout;
@@ -126,7 +126,7 @@ TEST_CASE_METHOD(Tmpdir, "restart file without IWEL loads zero wells (unified)",
 TEST_CASE_METHOD(Tmpdir,
                  "restart file with IWEL but without ZWEL throws (non-unified)",
                  "[well][well_info]") {
-    auto grid = make_rectangular_grid(3, 3, 3, 1.0, 1.0, 1.0, nullptr);
+    auto grid = rd::Grid::make_rectangular(3, 3, 3, 1.0, 1.0, 1.0, nullptr);
     auto path = (dirname / "CASE.X0000").string();
 
     RestartLayout layout;
@@ -142,7 +142,7 @@ TEST_CASE_METHOD(Tmpdir,
 TEST_CASE_METHOD(Tmpdir,
                  "restart file with IWEL but without ZWEL throws (unified)",
                  "[well][well_info]") {
-    auto grid = make_rectangular_grid(3, 3, 3, 1.0, 1.0, 1.0, nullptr);
+    auto grid = rd::Grid::make_rectangular(3, 3, 3, 1.0, 1.0, 1.0, nullptr);
     auto path = (dirname / "CASE.UNRST").string();
 
     RestartLayout layout;
@@ -157,7 +157,7 @@ TEST_CASE_METHOD(Tmpdir,
 
 TEST_CASE_METHOD(Tmpdir, "loading an unknown file type throws",
                  "[well][well_info]") {
-    auto grid = make_rectangular_grid(3, 3, 3, 1.0, 1.0, 1.0, nullptr);
+    auto grid = rd::Grid::make_rectangular(3, 3, 3, 1.0, 1.0, 1.0, nullptr);
     auto path = (dirname / "CASE.TXT").string();
     {
         ERT::FortIO fortio(path, std::ios_base::out);

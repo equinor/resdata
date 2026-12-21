@@ -39,7 +39,8 @@ void verify_simple_nnc(const rd::Grid *grid) {
 }
 
 void simple_test() {
-    rd_grid_ptr grid0 = make_rectangular_grid(10, 10, 10, 1, 1, 1, NULL);
+    rd_grid_ptr grid0 =
+        rd::Grid::make_rectangular(10, 10, 10, 1, 1, 1, nullptr);
     grid0->add_self_nnc(5, 6, 0);
     grid0->add_self_nnc(5, 7, 1);
     grid0->add_self_nnc(8, 9, 2);
@@ -55,7 +56,8 @@ void simple_test() {
 }
 
 void overwrite_test() {
-    rd_grid_ptr grid0 = make_rectangular_grid(10, 10, 10, 1, 1, 1, NULL);
+    rd_grid_ptr grid0 =
+        rd::Grid::make_rectangular(10, 10, 10, 1, 1, 1, nullptr);
 
     /*
      This first list of nnc will be overwritten, and will not survive
@@ -81,7 +83,8 @@ void overwrite_test() {
 }
 
 void list_test() {
-    rd_grid_ptr grid0 = make_rectangular_grid(10, 10, 10, 1, 1, 1, NULL);
+    rd_grid_ptr grid0 =
+        rd::Grid::make_rectangular(10, 10, 10, 1, 1, 1, nullptr);
     const std::vector<size_t> g1 = {5, 5, 8};
     const std::vector<size_t> g2 = {6, 7, 9};
 
