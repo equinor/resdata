@@ -53,8 +53,6 @@ public:
     size_t size;       /* == nx*ny*nz */
     size_t total_active;
     size_t total_active_fracture;
-    std::vector<bool> visited; /* internal helper used when searching for index
-                                 - empty when unused. */
     std::vector<std::optional<size_t>>
         index_map;                     /* this a list of nx*ny*nz elements,
                       where nullopt means inactive cell. */
@@ -252,9 +250,9 @@ public:
         1. Check the cell 'start_index'.
         2. Check the neighbours (i +/- 1, j +/- 1, k +/- 1 ).
         3. Give up and do a linear search starting from start_index. */
-    std::optional<size_t>
-    get_global_index_from_xyz(double x, double y, double z,
-                              std::optional<size_t> start_index = std::nullopt);
+    std::optional<size_t> get_global_index_from_xyz(
+        double x, double y, double z,
+        std::optional<size_t> start_index = std::nullopt) const;
 
     bool get_ij_from_xy(double x, double y, size_t k, size_t *i,
                         size_t *j) const;
