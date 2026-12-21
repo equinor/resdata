@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <variant>
 #include <array>
+#include <cstdint>
 #include <tuple>
 #include <utility>
 #include <optional>
@@ -55,17 +56,12 @@ public:
     size_t size;       /* == nx*ny*nz */
     size_t total_active;
     size_t total_active_fracture;
-    std::vector<std::optional<size_t>>
-        index_map;                     /* this a list of nx*ny*nz elements,
-                      where nullopt means inactive cell. */
-    std::vector<size_t> inv_index_map; /* this is list of total_active elements
-                                          - which point back to the index_map. */
-    std::vector<std::optional<size_t>>
-        fracture_index_map; /* For fractures: this a list of nx*ny*nz elements,
-                               where nullopt means inactive cell .*/
-    std::vector<size_t>
-        inv_fracture_index_map; /* For fractures: this is list of total_active elements
-                                   - which point back to the index_map. */
+    /** For each of matrix and fracture: the number of active cells before
+        the first cell of each block of rank_block_size cells. Together with
+        the activity of the cells this gives the active index of a cell, and
+        the cell of an active index. */
+    std::array<std::vector<uint32_t>, 2> rank_blocks;
+    static constexpr size_t rank_block_size = 32;
     std::vector<Cell> cells;
     /** The lgr covering each host cell, indexed by global index. The vector
         may be shorter than cells; cells beyond its end are not part of an
@@ -292,35 +288,26 @@ public:
     /** Converts: global_index -> active_index.
 
         Returns nullopt if the cell is not active. */
-    std::optional<size_t> get_active_index1(size_t global_index) const {
-        return this->index_map.at(global_index);
-    }
+    std::optional<size_t> get_active_index1(size_t global_index) const;
 
     /** Converts: global_index -> active_fracture_index.
 
         Returns nullopt if the cell is not an active fracture cell. */
-    std::optional<size_t>
-    get_active_fracture_index1(size_t global_index) const {
-        return this->fracture_index_map.empty()
-                   ? std::nullopt
-                   : this->fracture_index_map.at(global_index);
-    }
+    std::optional<size_t> get_active_fracture_index1(size_t global_index) const;
 
     bool cell_active3(size_t i, size_t j, size_t k) const {
         return this->cell_active1(this->get_global_index3(i, j, k));
     }
 
     bool cell_active1(size_t global_index) const {
-        return this->index_map.at(global_index).has_value();
+        return this->get_active_index1(global_index).has_value();
     }
 
     /** Converts: (i,j,k) -> global_index. i,j,k are zero offset. */
     size_t get_global_index3(size_t i, size_t j, size_t k) const;
 
     /** Converts: active_index -> global_index */
-    size_t get_global_index1A(size_t active_index) const {
-        return this->inv_index_map.at(active_index);
-    }
+    size_t get_global_index1A(size_t active_index) const;
 
     /** Converts: active_fracture_index -> global_index.
 

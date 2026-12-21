@@ -486,9 +486,6 @@ struct rd::Cell {
     rd::Point corner_list[8]{};
 
     int active;
-    std::optional<size_t> active_index
-        [2]; /* [0]: The active matrix index; [1]: the active fracture index.
-                nullopt when the cell is not active. */
     /** In the case of GRID files not necessarily all cells geometry values
         set - in that case this will be left as false. */
     bool valid;
@@ -542,9 +539,7 @@ struct rd::Cell {
     Cell &operator=(const Cell &) = delete;
 
     bool compare(const Cell &other) const {
-        if (active != other.active ||
-            active_index[0] != other.active_index[0] ||
-            active_index[1] != other.active_index[1])
+        if (active != other.active)
             return false;
 
         for (int i = 0; i < 8; i++)
@@ -556,7 +551,8 @@ struct rd::Cell {
 
     void dump_ascii(size_t i, size_t j, size_t k,
                     std::optional<size_t> host_cell,
-                    std::optional<int> coarse_group, FILE *stream,
+                    std::optional<int> coarse_group,
+                    std::optional<size_t> active_index, FILE *stream,
                     const double *offset) {
         fprintf(
             stream,
@@ -564,10 +560,7 @@ struct rd::Cell {
             "active_nr:%6ld  active:%d \nCorners:\n",
             i, j, k, host_cell ? static_cast<long>(*host_cell) : -1L,
             coarse_group ? *coarse_group : -1,
-            active_index[MATRIX_INDEX]
-                ? static_cast<long>(*active_index[MATRIX_INDEX])
-                : -1L,
-            active);
+            active_index ? static_cast<long>(*active_index) : -1L, active);
 
         fprintf(stream, "Center   : ");
         get_center().dump_ascii(stream, offset);
@@ -1007,168 +1000,160 @@ static size_t checked_lgr_nr(const rd::KW *kw, size_t index,
     return static_cast<size_t>(lgr_nr);
 }
 
-/** The function set_active_index() must be called immediately
-    prior to calling this function, to ensure that
-    rd_grid->total_active is correct. */
-static void init_index_map__(rd::Grid *rd_grid,
-                             std::vector<std::optional<size_t>> &index_map,
-                             std::vector<size_t> &inv_index_map,
-                             int active_mask, int type_index) {
-    for (size_t global_index = 0; global_index < rd_grid->size;
-         global_index++) {
-        const rd::Cell &cell = rd_grid->cells.at(global_index);
-        if (cell.active & active_mask) {
-            const size_t active_index = cell.active_index[type_index].value();
-            index_map[global_index] = active_index;
+static int active_mask(int which) {
+    return which == MATRIX_INDEX ? CELL_ACTIVE_MATRIX : CELL_ACTIVE_FRACTURE;
+}
 
-            if (!rd_grid->get_coarse_group(global_index))
-                inv_index_map[active_index] = global_index;
-            //else: In the case of coarse groups the inv_index_map is set below.
-        } else
-            index_map[global_index] = std::nullopt;
+/** The cell that carries the active index: a cell is its own holder unless
+    it is in a coarse group, where the first active cell of the group holds
+    the index shared by the entire group. */
+static bool is_index_holder(const rd::Grid *grid, size_t global_index,
+                            int which) {
+    const rd::Cell &cell = grid->cells[global_index];
+    if (!(cell.active & active_mask(which)))
+        return false;
+    const auto coarse_group = grid->get_coarse_group(global_index);
+    if (!coarse_group)
+        return true;
+    return grid->iget_coarse_group(*coarse_group)->iget_active_cell_index(0) ==
+           global_index;
+}
+
+static void build_rank_blocks(rd::Grid *grid) {
+    const bool plain = !grid->have_coarse_cells();
+    for (int which : {MATRIX_INDEX, FRACTURE_INDEX}) {
+        auto &blocks = grid->rank_blocks[static_cast<size_t>(which)];
+        blocks.clear();
+        if (which == FRACTURE_INDEX &&
+            grid->dualp_flag == FILEHEAD_SINGLE_POROSITY)
+            continue;
+        blocks.reserve(grid->size / rd::Grid::rank_block_size + 1);
+        const int mask = active_mask(which);
+        uint32_t rank = 0;
+        for (size_t g = 0; g < grid->size; g++) {
+            if (g % rd::Grid::rank_block_size == 0)
+                blocks.push_back(rank);
+            if (plain ? (grid->cells[g].active & mask) != 0
+                      : is_index_holder(grid, g, which))
+                rank++;
+        }
     }
 }
 
-static void realloc_index_map(rd::Grid *rd_grid) {
-    // Creating the inverse mapping for the matrix cells.
-    rd_grid->index_map.resize(rd_grid->size);
-    rd_grid->inv_index_map.resize(rd_grid->total_active);
-    init_index_map__(rd_grid, rd_grid->index_map, rd_grid->inv_index_map,
-                     CELL_ACTIVE_MATRIX, MATRIX_INDEX);
+static std::optional<size_t> active_index_of(const rd::Grid *grid,
+                                             size_t global_index, int which) {
+    if (global_index >= grid->size)
+        throw std::out_of_range("global_index out of range");
+    const auto &blocks = grid->rank_blocks[static_cast<size_t>(which)];
+    if (blocks.empty())
+        return std::nullopt;
 
-    // Create the inverse mapping for the fractures.
-    if (rd_grid->dualp_flag != FILEHEAD_SINGLE_POROSITY) {
-        rd_grid->fracture_index_map.resize(rd_grid->size);
-        rd_grid->inv_fracture_index_map.resize(rd_grid->total_active_fracture);
-        init_index_map__(rd_grid, rd_grid->fracture_index_map,
-                         rd_grid->inv_fracture_index_map, CELL_ACTIVE_FRACTURE,
-                         FRACTURE_INDEX);
+    const int mask = active_mask(which);
+    const bool plain = !grid->have_coarse_cells();
+    if (!plain) {
+        const auto coarse_group = grid->get_coarse_group(global_index);
+        if (coarse_group) {
+            const rd::CoarseCell *coarse_cell =
+                grid->iget_coarse_group(*coarse_group);
+            return which == MATRIX_INDEX
+                       ? coarse_cell->get_active_index()
+                       : coarse_cell->get_active_fracture_index();
+        }
     }
+    if (!(grid->cells[global_index].active & mask))
+        return std::nullopt;
 
-    // Update the inverse map in the case of coarse cells. Observe that
-    // in the case of coarse cells with more than one active cell in the
-    // main grid, the inverse active -> global mapping will map to the
-    // first active cell in the coarse cell.
-    for (const auto &entry : rd_grid->coarse_cells) {
-        rd::CoarseCell *coarse_cell = entry.second.get();
-
-        if (coarse_cell->get_num_active() > 0) {
-            size_t global_index = coarse_cell->iget_active_cell_index(0);
-            int active_value = coarse_cell->iget_active_value(0);
-            auto active_index = coarse_cell->get_active_index();
-            auto active_fracture_index =
-                coarse_cell->get_active_fracture_index();
-
-            if (active_value &
-                CELL_ACTIVE_MATRIX) // active->global mapping point to one "random" cell in the coarse group
-                rd_grid->inv_index_map[active_index.value()] = global_index;
-
-            if (active_value & CELL_ACTIVE_FRACTURE)
-                rd_grid->inv_fracture_index_map[active_fracture_index.value()] =
-                    global_index;
-
-            for (size_t gi : coarse_cell->get_index_vector()) {
-                if (active_value &
-                    CELL_ACTIVE_MATRIX) // All cells in the coarse group point to the same active index.
-                    rd_grid->index_map[gi] = active_index;
-
-                if (active_value & CELL_ACTIVE_FRACTURE)
-                    rd_grid->fracture_index_map[gi] = active_fracture_index;
-            }
-        } // else the coarse cell does not have any active cells.
+    const size_t block = global_index / rd::Grid::rank_block_size;
+    size_t rank = blocks[block];
+    for (size_t g = block * rd::Grid::rank_block_size; g < global_index; g++) {
+        if (plain ? (grid->cells[g].active & mask) != 0
+                  : is_index_holder(grid, g, which))
+            rank++;
     }
+    return rank;
 }
 
-/** This function goes through the entire grid and sets the active_index
-    of all the cells. The functione realloc_index_map()
-    subsequently reads this to create and initialize the index map. */
+static std::optional<size_t> global_index_of(const rd::Grid *grid,
+                                             size_t active_index, int which) {
+    const auto &blocks = grid->rank_blocks[static_cast<size_t>(which)];
+    const size_t total = which == MATRIX_INDEX ? grid->total_active
+                                               : grid->total_active_fracture;
+    if (blocks.empty() || active_index >= total)
+        return std::nullopt;
+
+    // The last block starting at or before the requested index holds it.
+    const size_t block = static_cast<size_t>(
+        std::upper_bound(blocks.begin(), blocks.end(), active_index) -
+        blocks.begin() - 1);
+    size_t rank = blocks[block];
+    const size_t end =
+        std::min(grid->size, (block + 1) * rd::Grid::rank_block_size);
+    for (size_t g = block * rd::Grid::rank_block_size; g < end; g++) {
+        if (is_index_holder(grid, g, which)) {
+            if (rank == active_index)
+                return g;
+            rank++;
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<size_t> rd::Grid::get_active_index1(size_t global_index) const {
+    return active_index_of(this, global_index, MATRIX_INDEX);
+}
+
+std::optional<size_t>
+rd::Grid::get_active_fracture_index1(size_t global_index) const {
+    return active_index_of(this, global_index, FRACTURE_INDEX);
+}
+
+size_t rd::Grid::get_global_index1A(size_t active_index) const {
+    const auto global_index = global_index_of(this, active_index, MATRIX_INDEX);
+    if (!global_index)
+        throw std::out_of_range("active_index out of range");
+    return *global_index;
+}
+
+/** Counts the active cells, and lets the coarse cells find their active
+    indices. */
 static void set_active_index(rd::Grid *rd_grid) {
     size_t active_index = 0;
     size_t active_fracture_index = 0;
 
     if (!rd_grid->have_coarse_cells()) {
-        // Keeping a fast path for the 99% most common case of no coarse
-        // groups and single porosity.
-        for (rd::Cell &cell : rd_grid->cells) {
-            if (cell.active & CELL_ACTIVE_MATRIX) {
-                cell.active_index[MATRIX_INDEX] = active_index;
+        for (const rd::Cell &cell : rd_grid->cells) {
+            if (cell.active & CELL_ACTIVE_MATRIX)
                 active_index++;
-            }
+            if (cell.active & CELL_ACTIVE_FRACTURE)
+                active_fracture_index++;
         }
-
-        if (rd_grid->dualp_flag != FILEHEAD_SINGLE_POROSITY) {
-            for (rd::Cell &cell : rd_grid->cells) {
-                if (cell.active & CELL_ACTIVE_FRACTURE) {
-                    cell.active_index[FRACTURE_INDEX] = active_fracture_index;
-                    active_fracture_index++;
-                }
-            }
-        }
+        if (rd_grid->dualp_flag == FILEHEAD_SINGLE_POROSITY)
+            active_fracture_index = 0;
     } else {
-        // --- More involved path in the case of coarsening groups. ---
-
-        // 1: Reset the coarse cell active_indices.
-        // In the involved path CoarseCell::update_index() only updates
-        // the coarse cells' active_index if it is unset.
+        // In this path CoarseCell::update_index() only updates the coarse
+        // cells' active_index if it is unset.
         for (const auto &entry : rd_grid->coarse_cells)
             entry.second->reset_active_index();
 
-        // 2: Go through all the cells and set the active index. In the
-        // case of coarse cells we only set the common active index of
-        // the entire coarse cell.
+        // In the case of coarse cells we only count the common active index
+        // of the entire coarse cell.
         for (size_t global_index = 0; global_index < rd_grid->size;
              global_index++) {
-            rd::Cell &cell = rd_grid->cells.at(global_index);
+            const rd::Cell &cell = rd_grid->cells.at(global_index);
             if (cell.active != CELL_NOT_ACTIVE) {
                 const auto coarse_group =
                     rd_grid->get_coarse_group(global_index);
                 if (!coarse_group) {
-
-                    if (cell.active & CELL_ACTIVE_MATRIX) {
-                        cell.active_index[MATRIX_INDEX] = active_index;
+                    if (cell.active & CELL_ACTIVE_MATRIX)
                         active_index++;
-                    }
-
-                    if (cell.active & CELL_ACTIVE_FRACTURE) {
-                        cell.active_index[FRACTURE_INDEX] =
-                            active_fracture_index;
+                    if (cell.active & CELL_ACTIVE_FRACTURE)
                         active_fracture_index++;
-                    }
-
                 } else {
                     rd::CoarseCell *coarse_cell =
                         rd_grid->iget_coarse_group(coarse_group.value());
                     coarse_cell->update_index(global_index, &active_index,
                                               &active_fracture_index,
                                               cell.active);
-                }
-            }
-        }
-
-        // 3: Go through all the coarse cells and set the active index and
-        // active value of all the cells in the coarse cell to the
-        // common value for the coarse cell.
-
-        for (const auto &entry : rd_grid->coarse_cells) {
-            rd::CoarseCell *coarse_cell = entry.second.get();
-
-            if (coarse_cell->get_num_active() > 0) {
-                auto cell_active_index = coarse_cell->get_active_index();
-                int cell_active_value = coarse_cell->iget_active_value(0);
-
-                for (size_t global_index : coarse_cell->get_index_vector()) {
-                    rd::Cell &cell = rd_grid->cells.at(global_index);
-
-                    if (cell_active_value & CELL_ACTIVE_MATRIX)
-                        cell.active_index[MATRIX_INDEX] = cell_active_index;
-
-                    // Coarse cell and dual porosity - that is probably close to zero measure.
-                    if (cell_active_value & CELL_ACTIVE_FRACTURE) {
-                        auto cell_active_fracture_index =
-                            coarse_cell->get_active_fracture_index();
-                        cell.active_index[FRACTURE_INDEX] =
-                            cell_active_fracture_index;
-                    }
                 }
             }
         }
@@ -1179,7 +1164,7 @@ static void set_active_index(rd::Grid *rd_grid) {
 
 static void update_index(rd::Grid *rd_grid) {
     set_active_index(rd_grid);
-    realloc_index_map(rd_grid);
+    build_rank_blocks(rd_grid);
 }
 
 static rd::CoarseCell *get_or_create_coarse_cell(rd::Grid *rd_grid,
@@ -2268,11 +2253,13 @@ static bool compare_cells(rd::Grid *g1, rd::Grid *g2, bool include_nnc,
                 printf("-------------------------------------------------------"
                        "----------\n");
                 c1.dump_ascii(i, j, k, g1->get_host_cell(g),
-                              g1->get_coarse_group(g), stdout, NULL);
+                              g1->get_coarse_group(g), g1->get_active_index1(g),
+                              stdout, NULL);
                 printf("-------------------------------------------------------"
                        "----------\n");
                 c2.dump_ascii(i, j, k, g2->get_host_cell(g),
-                              g2->get_coarse_group(g), stdout, NULL);
+                              g2->get_coarse_group(g), g2->get_active_index1(g),
+                              stdout, NULL);
                 printf("-------------------------------------------------------"
                        "----------\n");
             }
@@ -2294,46 +2281,18 @@ static bool compare_index(const rd::Grid *g1, const rd::Grid *g2,
         equal = false;
     }
 
-    if (equal) {
-        if (g1->index_map != g2->index_map) {
-            equal = false;
-            if (verbose)
-                fprintf(stderr, "Difference in index map \n");
-        }
+    if (equal && g1->rank_blocks != g2->rank_blocks) {
+        equal = false;
+        if (verbose)
+            fprintf(stderr, "Difference in index ranks \n");
     }
 
-    if (equal) {
-        if (g1->inv_index_map != g2->inv_index_map) {
-            equal = false;
-            if (verbose)
-                fprintf(stderr, "Difference in inverse index map \n");
-        }
-    }
-
-    if (equal && (g1->dualp_flag != FILEHEAD_SINGLE_POROSITY)) {
-        if (g1->total_active_fracture != g2->total_active_fracture) {
-            if (verbose)
-                fprintf(stderr,
-                        "Difference in toal_active_fracture %zu / %zu \n",
-                        g1->total_active_fracture, g2->total_active_fracture);
-            equal = false;
-        }
-
-        if (equal) {
-            if (g1->fracture_index_map != g2->fracture_index_map) {
-                equal = false;
-                if (verbose)
-                    fprintf(stderr, "Difference in fracture_index_map \n");
-            }
-        }
-
-        if (equal) {
-            if (g1->inv_fracture_index_map != g2->inv_fracture_index_map) {
-                equal = false;
-                if (verbose)
-                    fprintf(stderr, "Difference in inv_fracture_index_map \n");
-            }
-        }
+    if (equal && (g1->dualp_flag != FILEHEAD_SINGLE_POROSITY) &&
+        g1->total_active_fracture != g2->total_active_fracture) {
+        if (verbose)
+            fprintf(stderr, "Difference in toal_active_fracture %zu / %zu \n",
+                    g1->total_active_fracture, g2->total_active_fracture);
+        equal = false;
     }
     return equal;
 }
@@ -2673,10 +2632,7 @@ size_t rd::Grid::get_global_index3(size_t i, size_t j, size_t k) const {
 
 std::optional<size_t>
 rd::Grid::get_global_index1F(size_t active_fracture_index) const {
-    if (this->inv_fracture_index_map.empty() ||
-        active_fracture_index >= this->total_active_fracture)
-        return std::nullopt;
-    return this->inv_fracture_index_map[active_fracture_index];
+    return global_index_of(this, active_fracture_index, FRACTURE_INDEX);
 }
 
 std::tuple<size_t, size_t, size_t>
@@ -3701,7 +3657,7 @@ void rd::Grid::export_index(int *global_index, int *index_data,
         for (size_t j = 0; j < this->ny; j++)
             for (size_t i = 0; i < this->nx; i++) {
                 size_t g = get_global_index__(this, i, j, k);
-                const auto &active_index = this->cells[g].active_index[0];
+                const auto active_index = this->get_active_index1(g);
                 if (!active_only || active_index.has_value()) {
                     global_index[pos_indx++] = static_cast<int>(g);
                     index_data[pos_data++] = static_cast<int>(i);
