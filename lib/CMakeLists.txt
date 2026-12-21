@@ -37,7 +37,6 @@ add_library(
   resdata/rd_subsidence.cpp
   resdata/nnc_info.cpp
   resdata/rd_grav_common.cpp
-  resdata/nnc_vector.cpp
   resdata/layer.cpp
   resdata/fault_block.cpp
   resdata/fault_block_layer.cpp

@@ -18,7 +18,7 @@ void verify_simple_nnc(const rd::Grid *grid) {
 
     // Cell 5:
     {
-        const nnc_info_type *nnc_info = grid->get_cell_nnc_info1(5);
+        nnc_info_type *nnc_info = grid->get_cell_nnc_info1(5);
         const nnc_vector_type *nnc_vector = nnc_info_iget_vector(nnc_info, 0);
         test_assert_size_t_equal(2, nnc_vector_get_size(nnc_vector));
         test_assert_size_t_equal(6, nnc_vector_iget_grid_index(nnc_vector, 0));
@@ -30,7 +30,7 @@ void verify_simple_nnc(const rd::Grid *grid) {
 
     // Cell 8:
     {
-        const nnc_info_type *nnc_info = grid->get_cell_nnc_info1(8);
+        nnc_info_type *nnc_info = grid->get_cell_nnc_info1(8);
         const nnc_vector_type *nnc_vector = nnc_info_iget_vector(nnc_info, 0);
         test_assert_size_t_equal(1, nnc_vector_get_size(nnc_vector));
         test_assert_size_t_equal(9, nnc_vector_iget_grid_index(nnc_vector, 0));

@@ -355,7 +355,7 @@ namespace fs = std::filesystem;
 
     // Iterate over all the cells with nnc info:
     for (int i = 0; i < grid->get_global_size(); i++) {
-        const nnc_info_type *nnc_info =
+        nnc_info_type *nnc_info =
             grid->get_cell_nnc_info1(i);
 
         if (!nnc_info)
@@ -2884,7 +2884,7 @@ double rd::Grid::get_cell_dy1(size_t global_index) const {
     return sqrt(dx * dx + dy * dy);
 }
 
-const nnc_info_type *rd::Grid::get_cell_nnc_info1(size_t global_index) const {
+nnc_info_type *rd::Grid::get_cell_nnc_info1(size_t global_index) const {
     return this->cells.at(global_index).nnc_info.get();
 }
 
