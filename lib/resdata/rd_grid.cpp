@@ -2733,34 +2733,12 @@ size_t rd::Grid::get_global_index3(size_t i, size_t j, size_t k) const {
     }
 }
 
-size_t rd::Grid::get_global_index1A(size_t active_index) const {
-    return this->inv_index_map.at(active_index);
-}
-
 std::optional<size_t>
 rd::Grid::get_global_index1F(size_t active_fracture_index) const {
     if (this->inv_fracture_index_map.empty() ||
         active_fracture_index >= this->total_active_fracture)
         return std::nullopt;
     return this->inv_fracture_index_map[active_fracture_index];
-}
-
-std::optional<size_t> rd::Grid::get_active_index3(size_t i, size_t j,
-                                                  size_t k) const {
-    size_t global_index =
-        this->get_global_index3(i, j, k); /* In range: [0,nx*ny*nz) */
-    return this->get_active_index1(global_index);
-}
-
-std::optional<size_t> rd::Grid::get_active_index1(size_t global_index) const {
-    return this->index_map.at(global_index);
-}
-
-std::optional<size_t>
-rd::Grid::get_active_fracture_index1(size_t global_index) const {
-    if (this->fracture_index_map.empty())
-        return std::nullopt;
-    return this->fracture_index_map.at(global_index);
 }
 
 void rd::Grid::get_ijk1(size_t global_index, size_t *i, size_t *j,
@@ -2912,13 +2890,11 @@ double rd::Grid::get_top2(size_t i, size_t j) const {
 }
 
 double rd::Grid::get_bottom2(size_t i, size_t j) const {
-    const size_t global_index = get_global_index__(this, i, j, this->nz - 1);
-    return get_bottom1(this, global_index);
+    return get_bottom1(this, get_global_index__(this, i, j, this->nz - 1));
 }
 
 double rd::Grid::get_top1A(size_t active_index) const {
-    const size_t global_index = this->get_global_index1A(active_index);
-    return get_top1(this, global_index);
+    return get_top1(this, this->get_global_index1A(active_index));
 }
 
 double rd::Grid::get_cell_dz1(size_t global_index) const {
@@ -2929,10 +2905,6 @@ double rd::Grid::get_cell_dz1(size_t global_index) const {
         dz += (cell.corner_list[i + 4].z - cell.corner_list[i].z);
 
     return dz * 0.25;
-}
-
-double rd::Grid::get_cell_thickness1(size_t global_index) const {
-    return this->get_cell_dz1(global_index);
 }
 
 double rd::Grid::get_cell_dx1(size_t global_index) const {
@@ -2970,19 +2942,10 @@ double rd::Grid::get_cell_dy1(size_t global_index) const {
 }
 
 const nnc_info_type *rd::Grid::get_cell_nnc_info1(size_t global_index) const {
-    const rd::Cell &cell = this->cells.at(global_index);
-    return cell.nnc_info.get();
+    return this->cells.at(global_index).nnc_info.get();
 }
 
 /** Global index in [0,...,nx*ny*nz) */
-
-bool rd::Grid::cell_active1(size_t global_index) const {
-    return this->index_map.at(global_index).has_value();
-}
-
-bool rd::Grid::cell_active3(size_t i, size_t j, size_t k) const {
-    return this->cell_active1(this->get_global_index3(i, j, k));
-}
 
 bool rd::Grid::cell_invalid1(size_t global_index) const {
     const rd::Cell &cell = this->cells.at(global_index);
@@ -3072,11 +3035,6 @@ bool rd::Grid::cell_regular1(size_t global_index) {
 double rd::Grid::get_cell_volume1(size_t global_index) const {
     const rd::Cell &cell = this->cells.at(global_index);
     return cell.get_volume();
-}
-
-double rd::Grid::get_cell_volume1A(size_t active_index) const {
-    size_t global_index = this->get_global_index1A(active_index);
-    return this->get_cell_volume1(global_index);
 }
 
 /** This function is used to translate (with the help of the rd_grid
