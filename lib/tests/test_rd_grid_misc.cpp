@@ -48,7 +48,7 @@ TEST_CASE_METHOD(Tmpdir, "Test grid file I/O", "[unittest]") {
 
         SECTION("load_case") {
             auto filename = (dirname / "TEST3.EGRID");
-            grid->fwrite_EGRID2(filename.string().c_str(), UnitSystem::METRIC);
+            grid->fwrite_EGRID(filename.string().c_str(), UnitSystem::METRIC);
 
             auto loaded = rd::Grid::load_case(filename.string());
             REQUIRE(loaded != nullptr);
@@ -66,17 +66,8 @@ TEST_CASE_METHOD(Tmpdir, "Writing every grid to disk", "[unittest]") {
         SECTION(("fwrite_EGRID then rd::Grid::read (" + entry.label + ")")
                     .c_str()) {
             auto filename = dirname / ("WRITE_" + entry.label + ".EGRID");
-            entry.grid->fwrite_EGRID(filename.string().c_str(), true);
-            REQUIRE(fs::exists(filename));
-            auto reloaded = rd::Grid::read(filename);
-            REQUIRE(reloaded != nullptr);
-        }
-
-        SECTION(("fwrite_EGRID2 then rd::Grid::read (" + entry.label + ")")
-                    .c_str()) {
-            auto filename = dirname / ("WRITE2_" + entry.label + ".EGRID");
-            entry.grid->fwrite_EGRID2(filename.string().c_str(),
-                                      UnitSystem::METRIC);
+            entry.grid->fwrite_EGRID(filename.string().c_str(),
+                                     UnitSystem::METRIC);
             REQUIRE(fs::exists(filename));
             auto reloaded = rd::Grid::read(filename);
             REQUIRE(reloaded != nullptr);
