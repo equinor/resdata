@@ -628,8 +628,12 @@ struct rd::Cell {
 
         if (coords_size == 7) {
             coords_kw->at<int>(5) =
-                host_cell ? static_cast<int>(*host_cell + 1) : 0;
-            coords_kw->at<int>(6) = coarse_group ? *coarse_group + 1 : 0;
+                host_cell ? checked_int(*host_cell + 1, "host_cell") : 0;
+            coords_kw->at<int>(6) =
+                coarse_group
+                    ? checked_int(static_cast<size_t>(*coarse_group) + 1,
+                                  "coarse_group")
+                    : 0;
         }
 
         coords_kw->fwrite(fortio);
