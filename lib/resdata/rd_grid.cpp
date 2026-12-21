@@ -818,7 +818,18 @@ struct rd::Cell {
 
 rd::Grid::~Grid() = default;
 
-static UnitSystem check_unit_system(const rd::KW *gridunit_kw);
+static UnitSystem check_unit_system(const rd::KW *gridunit_kw) {
+    const std::string length_unit =
+        rd::strip_spaces(gridunit_kw->at<std::string>(0));
+
+    if (length_unit == "FEET")
+        return UnitSystem::FIELD;
+
+    if (length_unit == "CM")
+        return UnitSystem::LAB;
+
+    return UnitSystem::METRIC;
+}
 
 /** this function uses heuristics in an attempt to mark cells with
     wrong geometry - see further comments in the function
@@ -3314,19 +3325,6 @@ static std::unique_ptr<rd::KW> alloc_gridunits_kw(UnitSystem output_unit) {
     return std::make_unique<rd::KW>(
         GRIDUNIT_KW,
         std::initializer_list<std::string>{length_units.at(output_unit), ""});
-}
-
-static UnitSystem check_unit_system(const rd::KW *gridunit_kw) {
-    const std::string length_unit =
-        rd::strip_spaces(gridunit_kw->at<std::string>(0));
-
-    if (length_unit == "FEET")
-        return UnitSystem::FIELD;
-
-    if (length_unit == "CM")
-        return UnitSystem::LAB;
-
-    return UnitSystem::METRIC;
 }
 
 float rd::Grid::output_scaling(UnitSystem output_unit) const {
