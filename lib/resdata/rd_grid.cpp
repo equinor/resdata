@@ -3260,18 +3260,6 @@ static const std::unordered_map<UnitSystem, std::string> length_units = {
     {UnitSystem::LAB, "CM"},
 };
 
-static std::unique_ptr<rd::KW> alloc_mapunits_kw(UnitSystem output_unit) {
-    return std::make_unique<rd::KW>(
-        MAPUNITS_KW,
-        std::initializer_list<std::string>{length_units.at(output_unit)});
-}
-
-static std::unique_ptr<rd::KW> alloc_gridunits_kw(UnitSystem output_unit) {
-    return std::make_unique<rd::KW>(
-        GRIDUNIT_KW,
-        std::initializer_list<std::string>{length_units.at(output_unit), ""});
-}
-
 float rd::Grid::output_scaling(UnitSystem output_unit) const {
     if (this->unit_system == output_unit)
         return 1.0;
@@ -3295,13 +3283,15 @@ float rd::Grid::output_scaling(UnitSystem output_unit) const {
 }
 
 static void fwrite_mapunits(ERT::FortIO &fortio, UnitSystem output_unit) {
-    std::unique_ptr<rd::KW> mapunits_kw = alloc_mapunits_kw(output_unit);
-    mapunits_kw->fwrite(fortio);
+    rd::KW{MAPUNITS_KW,
+           std::initializer_list<std::string>{length_units.at(output_unit)}}
+        .fwrite(fortio);
 }
 
 static void fwrite_gridunits(ERT::FortIO &fortio, UnitSystem output_unit) {
-    std::unique_ptr<rd::KW> gridunits_kw = alloc_gridunits_kw(output_unit);
-    gridunits_kw->fwrite(fortio);
+    rd::KW{GRIDUNIT_KW,
+           std::initializer_list<std::string>{length_units.at(output_unit), ""}}
+        .fwrite(fortio);
 }
 
 static void fwrite_GRID__(const rd::Grid *grid, int coords_size,
