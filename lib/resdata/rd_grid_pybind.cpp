@@ -56,12 +56,10 @@ PYBIND11_MODULE(_grid, m) {
         "_alloc_rectangular",
         [](size_t nx, size_t ny, size_t nz, double dx, double dy, double dz,
            std::optional<std::vector<int>> actnum) {
-            if (actnum.has_value())
-                return to_capsule(rd_grid_alloc_rectangular(
-                    nx, ny, nz, dx, dy, dz, actnum->data()));
-            else
-                return to_capsule(
-                    rd_grid_alloc_rectangular(nx, ny, nz, dx, dy, dz, nullptr));
+            return to_capsule(
+                rd::Grid::make_rectangular(nx, ny, nz, dx, dy, dz,
+                                           actnum ? actnum->data() : nullptr)
+                    .release());
         },
         py::return_value_policy::reference);
     m.def(

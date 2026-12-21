@@ -136,7 +136,7 @@ void test_neighbours(rd::Grid *grid) {
 }
 
 int main(int argc, char **argv) {
-    rd_grid_ptr rd_grid = make_rectangular_grid(9, 9, 2, 1, 1, 1, NULL);
+    rd_grid_ptr rd_grid = rd::Grid::make_rectangular(9, 9, 2, 1, 1, 1, nullptr);
     rd::KW fault_blk_kw{"FAULTBLK", rd_grid->get_global_size(), RD_INT};
 
     test_create(rd_grid.get(), &fault_blk_kw);

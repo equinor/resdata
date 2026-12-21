@@ -72,7 +72,7 @@ void write_subsidence_restart(
 } // namespace
 
 TEST_CASE_METHOD(Tmpdir, "Geertsma kernel single cell") {
-    auto grid = make_rectangular_grid(1, 1, 1, 50.0, 50.0, 50.0, nullptr);
+    auto grid = rd::Grid::make_rectangular(1, 1, 1, 50.0, 50.0, 50.0, nullptr);
     const size_t size = grid->get_active_size();
 
     auto init_path = dirname / "TEST.INIT";
@@ -122,7 +122,8 @@ TEST_CASE_METHOD(Tmpdir, "Geertsma kernel single cell") {
 }
 
 TEST_CASE_METHOD(Tmpdir, "Geertsma kernel two source points two vintages") {
-    auto grid = make_rectangular_grid(2, 1, 1, 100.0, 100.0, 100.0, nullptr);
+    auto grid =
+        rd::Grid::make_rectangular(2, 1, 1, 100.0, 100.0, 100.0, nullptr);
 
     auto init_path = dirname / "TEST.INIT";
     auto unrst_path = dirname / "TEST.UNRST";
@@ -167,7 +168,7 @@ TEST_CASE_METHOD(Tmpdir, "Geertsma kernel two source points two vintages") {
 }
 
 TEST_CASE_METHOD(Tmpdir, "Geertsma kernel with seabed") {
-    auto grid = make_rectangular_grid(1, 1, 1, 50.0, 50.0, 50.0, nullptr);
+    auto grid = rd::Grid::make_rectangular(1, 1, 1, 50.0, 50.0, 50.0, nullptr);
 
     auto init_path = dirname / "TEST.INIT";
     auto unrst_path = dirname / "TEST.UNRST";
@@ -200,7 +201,8 @@ TEST_CASE_METHOD(Tmpdir, "Geertsma kernel with seabed") {
 
 TEST_CASE_METHOD(Tmpdir,
                  "Geertsma rporv kernel two source points two vintages") {
-    auto grid = make_rectangular_grid(2, 1, 1, 100.0, 100.0, 100.0, nullptr);
+    auto grid =
+        rd::Grid::make_rectangular(2, 1, 1, 100.0, 100.0, 100.0, nullptr);
 
     auto init_path = dirname / "TEST.INIT";
     auto unrst_path = dirname / "TEST.UNRST";
@@ -243,7 +245,8 @@ TEST_CASE_METHOD(Tmpdir,
 }
 
 TEST_CASE_METHOD(Tmpdir, "Subsidence survey validation") {
-    auto grid = make_rectangular_grid(2, 1, 1, 100.0, 100.0, 100.0, nullptr);
+    auto grid =
+        rd::Grid::make_rectangular(2, 1, 1, 100.0, 100.0, 100.0, nullptr);
 
     auto init_path = dirname / "TEST.INIT";
     auto unrst_path = dirname / "TEST.UNRST";

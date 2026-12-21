@@ -113,7 +113,7 @@ rd_grid_ptr create_grid() {
     size_t nz = 8;
     std::vector<int> actnum(nx * ny * nz, 1);
 
-    return make_rectangular_grid(nx, ny, nz, 1, 1, 1, actnum.data());
+    return rd::Grid::make_rectangular(nx, ny, nz, 1, 1, 1, actnum.data());
 }
 
 int main(int argc, char **argv) {

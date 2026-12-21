@@ -19,8 +19,8 @@ TEST_CASE("rd_grid_compare on unequal grids", "[unittest]") {
     GIVEN("Two rectangular grids with different actnum") {
         int actnum1[] = {1, 1, 1, 1, 1, 1, 1, 1};
         int actnum2[] = {1, 0, 1, 1, 1, 1, 1, 1};
-        auto g1 = make_rectangular_grid(2, 2, 2, 1, 1, 1, actnum1);
-        auto g2 = make_rectangular_grid(2, 2, 2, 1, 1, 1, actnum2);
+        auto g1 = rd::Grid::make_rectangular(2, 2, 2, 1, 1, 1, actnum1);
+        auto g2 = rd::Grid::make_rectangular(2, 2, 2, 1, 1, 1, actnum2);
 
         THEN("the grids are unequal") { REQUIRE_FALSE(grid_equal(g1, g2)); }
         THEN("Each grid is equal to itself") {
@@ -53,8 +53,8 @@ TEST_CASE("rd_grid_compare on unequal grids", "[unittest]") {
     }
 
     GIVEN("Two grids differing in NNC information") {
-        auto g1 = make_rectangular_grid(2, 2, 2, 1, 1, 1, nullptr);
-        auto g2 = make_rectangular_grid(2, 2, 2, 1, 1, 1, nullptr);
+        auto g1 = rd::Grid::make_rectangular(2, 2, 2, 1, 1, 1, nullptr);
+        auto g2 = rd::Grid::make_rectangular(2, 2, 2, 1, 1, 1, nullptr);
         g1->add_self_nnc(0, 1, 0);
 
         THEN("The grids are unequal") { REQUIRE_FALSE(grid_equal(g1, g2)); }

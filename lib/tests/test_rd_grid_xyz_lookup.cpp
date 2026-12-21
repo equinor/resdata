@@ -165,7 +165,7 @@ TEST_CASE("rd_grid_get_global_index_from_xyz on a flat single cell",
 
 TEST_CASE("rd_grid_get_global_index_from_xyz box search on a larger grid",
           "[unittest]") {
-    auto grid = make_rectangular_grid(5, 5, 5, 1, 1, 1, nullptr);
+    auto grid = rd::Grid::make_rectangular(5, 5, 5, 1, 1, 1, nullptr);
 
     SECTION("Point inside the cell named by the start hint is found there") {
         size_t cell_100 = grid->get_global_index3(1, 0, 0);
