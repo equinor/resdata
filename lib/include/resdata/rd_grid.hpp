@@ -500,11 +500,14 @@ public:
     static rd_grid_ptr make_rectangular(size_t nx, size_t ny, size_t nz,
                                         double dx, double dy, double dz,
                                         const int *actnum = nullptr);
+
+    /** If you create/load rd::KW instances for the various fields, this
+        function can be used to create a grid, without going through a
+        GRID/EGRID file. Does not support LGR or coarsening hierarchies. */
+    static rd_grid_ptr read_grdecl(size_t nx, size_t ny, size_t nz,
+                                   const rd::KW *zcorn_kw,
+                                   const rd::KW *coord_kw,
+                                   const rd::KW *actnum_kw = nullptr,
+                                   const rd::KW *mapaxes_kw = nullptr);
 };
 } // namespace rd
-
-rd::Grid *rd_grid_alloc_GRDECL_kw(size_t nx, size_t ny, size_t nz,
-                                  const rd::KW *zcorn_kw,
-                                  const rd::KW *coord_kw,
-                                  const rd::KW *actnum_kw,
-                                  const rd::KW *mapaxes_kw);
