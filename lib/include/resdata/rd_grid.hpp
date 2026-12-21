@@ -5,6 +5,8 @@
 #include <filesystem>
 #include <variant>
 #include <array>
+#include <tuple>
+#include <utility>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -121,18 +123,6 @@ public:
         return i < this->nx && j < this->ny && k < this->nz;
     }
 
-    void get_dims(size_t *nx, size_t *ny, size_t *nz,
-                  size_t *active_size) const {
-        if (nx != NULL)
-            *nx = this->nx;
-        if (ny != NULL)
-            *ny = this->ny;
-        if (nz != NULL)
-            *nz = this->nz;
-        if (active_size != NULL)
-            *active_size = this->total_active;
-    }
-
     size_t get_nx() const { return this->nx; }
 
     size_t get_ny() const { return this->ny; }
@@ -151,7 +141,7 @@ public:
     size_t get_lgr_nr() const { return this->lgr_nr; }
 
     const char *get_name() const {
-        return this->name.empty() ? NULL : this->name.c_str();
+        return this->name.empty() ? nullptr : this->name.c_str();
     }
 
     size_t get_global_size() const { return this->size; }
@@ -186,14 +176,15 @@ public:
     std::vector<double> get_column_property(const rd::KW *rd_kw, size_t i,
                                             size_t j) const;
 
-    /** This function will return (by reference) the x,y,z values of corner
-        nr 'corner_nr' in cell 'global_index'. See the documentation of
-        tetraheder decomposition for the numbering of the corners. */
-    void get_cell_corner_xyz1(size_t global_index, int corner_nr, double *xpos,
-                              double *ypos, double *zpos) const;
+    /** Returns the x,y,z values of corner nr 'corner_nr' in cell
+        'global_index'. See the documentation of tetraheder decomposition for
+        the numbering of the corners. Throws std::out_of_range if corner_nr
+        is not in [0,7]. */
+    std::tuple<double, double, double>
+    get_cell_corner_xyz1(size_t global_index, int corner_nr) const;
 
-    void get_corner_xyz(size_t i, size_t j, size_t k, double *xpos,
-                        double *ypos, double *zpos) const;
+    std::tuple<double, double, double> get_corner_xyz(size_t i, size_t j,
+                                                      size_t k) const;
 
     double get_cell_dx1(size_t global_index) const;
 
@@ -254,8 +245,10 @@ public:
         double x, double y, double z,
         std::optional<size_t> start_index = std::nullopt) const;
 
-    bool get_ij_from_xy(double x, double y, size_t k, size_t *i,
-                        size_t *j) const;
+    /** Returns (i,j) of the cell in layer k containing (x,y), or nullopt if
+        the point is outside the layer. */
+    std::optional<std::tuple<size_t, size_t>> get_ij_from_xy(double x, double y,
+                                                             size_t k) const;
 
     /** Converts: (i,j,k) -> active_index
         (i,j,k ) are zero offset.
@@ -358,10 +351,9 @@ public:
     /** Converts global_index -> (i,j,k)
 
         This function returns C-based zero offset indices. cell_ */
-    void get_ijk1(size_t global_index, size_t *i, size_t *j, size_t *k) const;
+    std::tuple<size_t, size_t, size_t> get_ijk1(size_t global_index) const;
 
-    void get_xyz3(size_t i, size_t j, size_t k, double *xpos, double *ypos,
-                  double *zpos);
+    std::tuple<double, double, double> get_xyz3(size_t i, size_t j, size_t k);
 
     /** Functions to get the 'true' (i.e. UTM or whatever) position (x,y,z).
 
@@ -370,8 +362,7 @@ public:
         average position is on the outside of the cell - hence there is no
         guarantee that the (x,y,z) position returned from this function
         actually is on the inside of the cell. */
-    void get_xyz1(size_t global_index, double *xpos, double *ypos,
-                  double *zpos);
+    std::tuple<double, double, double> get_xyz1(size_t global_index);
 
     bool compare(rd::Grid *g2, bool include_lgr, bool include_nnc,
                  bool verbose);

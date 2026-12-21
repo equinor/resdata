@@ -9,6 +9,7 @@
 #include <initializer_list>
 #include <memory>
 #include <string_view>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -217,8 +218,7 @@ namespace fs = std::filesystem;
          printf("grid:%s has %d a total of %d lgr's \n", grid_filename.c_str() , num_lgr);
          for (int lgr_nr = 0; lgr_nr < num_lgr; lgr_nr++) {
             rd::Grid * lgr_grid  = grid->iget_lgr(lgr_nr);
-            size_t nx, ny, nz, active_size;
-            lgr_grid->get_dims(&nx , &ny , &nz , &active_size); // get some size info from this lgr.
+            size_t nx = lgr_grid->get_nx(), ny = lgr_grid->get_ny(), nz = lgr_grid->get_nz(); // get some size info from this lgr.
             printf("lgr:%s has %zu x %zu x %zu elements \n", lgr_grid->get_name() , nx , ny , nz);
 
             // ok - now we want to extract the solution vector (pressure) corresponding to this lgr:
@@ -1225,8 +1225,7 @@ static void init_coarse_cells(rd::Grid *rd_grid) {
             if (cell.coarse_group) {
                 rd_coarse_cell_type *coarse_cell = get_or_create_coarse_cell(
                     rd_grid, cell.coarse_group.value());
-                size_t i, j, k;
-                rd_grid->get_ijk1(global_index, &i, &j, &k);
+                const auto [i, j, k] = rd_grid->get_ijk1(global_index);
                 rd_coarse_cell_update(coarse_cell, i, j, k, global_index);
             }
         }
@@ -2276,8 +2275,7 @@ static bool compare_cells(rd::Grid *g1, rd::Grid *g2, bool include_nnc,
 
         if (!c1.compare(c2, include_nnc)) {
             if (verbose) {
-                size_t i, j, k;
-                g1->get_ijk1(g, &i, &j, &k);
+                const auto [i, j, k] = g1->get_ijk1(g);
 
                 printf("Difference in cell: %zu : %zu,%zu,%zu  nnc_equal:%d "
                        "Volume:%g \n",
@@ -2513,8 +2511,7 @@ static bool cell_contains_xyz3(const rd::Grid *rd_grid, size_t i, size_t j,
 
 bool rd::Grid::cell_contains_xyz1(size_t global_index, double x, double y,
                                   double z) const {
-    size_t i, j, k;
-    this->get_ijk1(global_index, &i, &j, &k);
+    const auto [i, j, k] = this->get_ijk1(global_index);
     return cell_contains_xyz3(this, i, j, k, x, y, z);
 }
 
@@ -2544,8 +2541,7 @@ static std::optional<size_t> get_global_index_from_xyz_around_box(
     const rd::Grid *grid, std::vector<bool> &visited, size_t start_index,
     size_t delta, const rd::Point *p) {
     // Try neighbours
-    size_t i, j, k;
-    grid->get_ijk1(start_index, &i, &j, &k);
+    const auto [i, j, k] = grid->get_ijk1(start_index);
 
     const size_t i1 = (i > delta) ? i - delta : 0;
     const size_t j1 = (j > delta) ? j - delta : 0;
@@ -2597,41 +2593,33 @@ static bool sublayer_contanins_xy__(const rd::Grid *grid, double x, double y,
 
     // Bottom edge
     for (size_t i = i1; i < i2; i++) {
-        double corner_pos[3];
-        grid->get_corner_xyz(i, j1, k, &corner_pos[0], &corner_pos[1],
-                             &corner_pos[2]);
-        polygon->add_point(corner_pos[0], corner_pos[1]);
+        const auto [x, y, z] = grid->get_corner_xyz(i, j1, k);
+        polygon->add_point(x, y);
     }
 
     // Right edge
     for (size_t j = j1; j < j2; j++) {
-        double corner_pos[3];
-        grid->get_corner_xyz(i2, j, k, &corner_pos[0], &corner_pos[1],
-                             &corner_pos[2]);
-        polygon->add_point(corner_pos[0], corner_pos[1]);
+        const auto [x, y, z] = grid->get_corner_xyz(i2, j, k);
+        polygon->add_point(x, y);
     }
 
     // Top edge
     for (size_t i = i2; i > i1; i--) {
-        double corner_pos[3];
-        grid->get_corner_xyz(i, j2, k, &corner_pos[0], &corner_pos[1],
-                             &corner_pos[2]);
-        polygon->add_point(corner_pos[0], corner_pos[1]);
+        const auto [x, y, z] = grid->get_corner_xyz(i, j2, k);
+        polygon->add_point(x, y);
     }
 
     // Left edge
     for (size_t j = j2; j > j1; j--) {
-        double corner_pos[3];
-        grid->get_corner_xyz(i1, j, k, &corner_pos[0], &corner_pos[1],
-                             &corner_pos[2]);
-        polygon->add_point(corner_pos[0], corner_pos[1]);
+        const auto [x, y, z] = grid->get_corner_xyz(i1, j, k);
+        polygon->add_point(x, y);
     }
     polygon->close();
     return polygon->contains_point(x, y, true);
 }
 
-bool rd::Grid::get_ij_from_xy(double x, double y, size_t k, size_t *i,
-                              size_t *j) const {
+std::optional<std::tuple<size_t, size_t>>
+rd::Grid::get_ij_from_xy(double x, double y, size_t k) const {
     auto polygon = std::make_unique<rd::Polygon>("");
     const size_t nx = this->nx;
     const size_t ny = this->ny;
@@ -2670,14 +2658,11 @@ bool rd::Grid::get_ij_from_xy(double x, double y, size_t k, size_t *i,
                 }
             }
 
-            if ((i2 - i1) == 1 && (j2 - j1) == 1) {
-                *i = i1;
-                *j = j1;
-                break;
-            }
+            if ((i2 - i1) == 1 && (j2 - j1) == 1)
+                return std::make_tuple(i1, j1);
         }
     }
-    return inside;
+    return std::nullopt;
 }
 
 void rd::Grid::get_distance(size_t global_index1, size_t global_index2,
@@ -2713,8 +2698,8 @@ rd::Grid::get_global_index1F(size_t active_fracture_index) const {
     return this->inv_fracture_index_map[active_fracture_index];
 }
 
-void rd::Grid::get_ijk1(size_t global_index, size_t *i, size_t *j,
-                        size_t *k) const {
+std::tuple<size_t, size_t, size_t>
+rd::Grid::get_ijk1(size_t global_index) const {
     const size_t nx = this->nx;
     const size_t ny = this->ny;
 
@@ -2722,38 +2707,28 @@ void rd::Grid::get_ijk1(size_t global_index, size_t *i, size_t *j,
     const size_t j_index = (global_index - k_index * nx * ny) / nx;
     const size_t i_index = global_index - k_index * nx * ny - j_index * nx;
 
-    *k = k_index;
-    *j = j_index;
-    *i = i_index;
+    return {i_index, j_index, k_index};
 }
 
-void rd::Grid::get_xyz1(size_t global_index, double *xpos, double *ypos,
-                        double *zpos) {
+std::tuple<double, double, double> rd::Grid::get_xyz1(size_t global_index) {
     rd::Cell &cell = this->cells.at(global_index);
     cell.assert_center();
-    {
-        *xpos = cell.center.x;
-        *ypos = cell.center.y;
-        *zpos = cell.center.z;
-    }
+    return {cell.center.x, cell.center.y, cell.center.z};
 }
 
-void rd::Grid::get_xyz3(size_t i, size_t j, size_t k, double *xpos,
-                        double *ypos, double *zpos) {
-    const size_t global_index = get_global_index__(this, i, j, k);
-    this->get_xyz1(global_index, xpos, ypos, zpos);
+std::tuple<double, double, double> rd::Grid::get_xyz3(size_t i, size_t j,
+                                                      size_t k) {
+    return this->get_xyz1(get_global_index__(this, i, j, k));
 }
 
-void rd::Grid::get_cell_corner_xyz1(size_t global_index, int corner_nr,
-                                    double *xpos, double *ypos,
-                                    double *zpos) const {
-    if ((corner_nr >= 0) && (corner_nr <= 7)) {
-        const rd::Cell &cell = this->cells.at(global_index);
-        const rd::Point point = cell.corner_list[corner_nr];
-        *xpos = point.x;
-        *ypos = point.y;
-        *zpos = point.z;
-    }
+std::tuple<double, double, double>
+rd::Grid::get_cell_corner_xyz1(size_t global_index, int corner_nr) const {
+    if (corner_nr < 0 || corner_nr > 7)
+        throw std::out_of_range(
+            fmt::format("invalid corner_nr:{}  Valid range: [0,7]", corner_nr));
+    const rd::Point &point =
+        this->cells.at(global_index).corner_list[corner_nr];
+    return {point.x, point.y, point.z};
 }
 
 void rd::Grid::export_cell_corners1(size_t global_index, double *x, double *y,
@@ -2767,8 +2742,8 @@ void rd::Grid::export_cell_corners1(size_t global_index, double *x, double *y,
     }
 }
 
-void rd::Grid::get_corner_xyz(size_t i, size_t j, size_t k, double *xpos,
-                              double *ypos, double *zpos) const {
+std::tuple<double, double, double> rd::Grid::get_corner_xyz(size_t i, size_t j,
+                                                            size_t k) const {
     if (i > this->nx)
         throw std::out_of_range(fmt::format(
             "invalid i value:{}  Valid range: [0,{}]", i, this->nx));
@@ -2799,7 +2774,7 @@ void rd::Grid::get_corner_xyz(size_t i, size_t j, size_t k, double *xpos,
         }
 
         const size_t global_index = get_global_index__(this, i, j, k);
-        this->get_cell_corner_xyz1(global_index, corner_nr, xpos, ypos, zpos);
+        return this->get_cell_corner_xyz1(global_index, corner_nr);
     }
 }
 
@@ -2999,8 +2974,7 @@ const char *rd::Grid::get_lgr_name(size_t lgr_nr) const {
 }
 
 bool rd::Grid::cell_regular1(size_t global_index) {
-    double x, y, z;
-    this->get_xyz1(global_index, &x, &y, &z);
+    const auto [x, y, z] = this->get_xyz1(global_index);
     return this->cell_contains_xyz1(global_index, x, y, z);
 }
 

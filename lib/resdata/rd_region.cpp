@@ -105,12 +105,10 @@ static void rd_region_invalidate_index_list(rd_region_type *region) {
 rd_region_type *rd_region_alloc(rd::Grid *rd_grid, bool preselect) {
     auto region = std::make_unique<rd_region_type>();
     region->parent_grid = rd_grid;
-    size_t nx, ny, nz, nactive;
-    rd_grid->get_dims(&nx, &ny, &nz, &nactive);
-    region->grid_nx = nx;
-    region->grid_ny = ny;
-    region->grid_nz = nz;
-    region->grid_active = nactive;
+    region->grid_nx = rd_grid->get_nx();
+    region->grid_ny = rd_grid->get_ny();
+    region->grid_nz = rd_grid->get_nz();
+    region->grid_active = rd_grid->get_nactive();
     region->grid_vol = region->grid_nx * region->grid_ny * region->grid_nz;
     region->active_mask.resize(region->grid_vol);
     region->preselect = preselect;
@@ -844,9 +842,8 @@ static void rd_region_plane_select__(rd_region_type *region, const double n[3],
   */
     for (size_t global_index = 0; global_index < region->grid_vol;
          global_index++) {
-        double x, y, z;
+        const auto [x, y, z] = region->parent_grid->get_xyz1(global_index);
         double D;
-        region->parent_grid->get_xyz1(global_index, &x, &y, &z);
         D = a * x + b * y + c * z + d;
         if ((D >= 0) && (select_above))
             region->active_mask[global_index] = select;
@@ -903,12 +900,11 @@ static void rd_region_polygon_select__(rd_region_type *region,
 
     for (size_t i = 0; i < region->grid_nx; i++) {
         for (size_t j = 0; j < region->grid_ny; j++) {
-            double x, y, z;
             bool inside;
             size_t global_index =
                 region->parent_grid->get_global_index3(i, j, define_k);
 
-            region->parent_grid->get_xyz1(global_index, &x, &y, &z);
+            const auto [x, y, z] = region->parent_grid->get_xyz1(global_index);
             inside = polygon->contains_point(x, y);
 
             if (select_inside == inside) {

@@ -21,9 +21,8 @@ namespace rd {
 grid_cache::grid_cache(rd::Grid *grid) : grid(grid) {
     size_t active_size = this->grid->get_active_size();
     for (size_t active_index = 0; active_index < active_size; active_index++) {
-        double x, y, z;
         size_t global_index = this->grid->get_global_index1A(active_index);
-        this->grid->get_xyz1(global_index, &x, &y, &z);
+        const auto [x, y, z] = this->grid->get_xyz1(global_index);
 
         this->gi.push_back(global_index);
         this->xp.push_back(x);

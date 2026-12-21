@@ -8,16 +8,13 @@ void test_layer(rd::Grid *grid) {
     size_t g;
 
     for (g = 0; g < grid->get_global_size(); g += 25) {
-        double x, y, z;
-        size_t i, j, k;
-
-        grid->get_xyz1(g, &x, &y, &z);
-        grid->get_ijk1(g, &i, &j, &k);
+        const auto [x, y, z] = grid->get_xyz1(g);
+        const auto [i, j, k] = grid->get_ijk1(g);
         {
-            size_t find_i, find_j;
-            test_assert_true(grid->get_ij_from_xy(x, y, k, &find_i, &find_j));
-            test_assert_size_t_equal(i, find_i);
-            test_assert_size_t_equal(j, find_j);
+            auto found = grid->get_ij_from_xy(x, y, k);
+            test_assert_true(found.has_value());
+            test_assert_size_t_equal(i, std::get<0>(*found));
+            test_assert_size_t_equal(j, std::get<1>(*found));
         }
     }
 }

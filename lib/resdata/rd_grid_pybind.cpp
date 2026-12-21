@@ -135,43 +135,25 @@ PYBIND11_MODULE(_grid, m) {
         return from_cwrap<rd::Grid>(self)->get_global_index1F(index);
     });
     m.def("_get_ijk1", [](py::handle self, size_t index) {
-        size_t i = 0;
-        size_t j = 0;
-        size_t k = 0;
-        from_cwrap<rd::Grid>(self)->get_ijk1(index, &i, &j, &k);
-        return std::make_tuple(i, j, k);
+        return from_cwrap<rd::Grid>(self)->get_ijk1(index);
     });
     m.def("_get_xyz1", [](py::handle self, size_t index) {
-        double x = 0;
-        double y = 0;
-        double z = 0;
-        from_cwrap<rd::Grid>(self)->get_xyz1(index, &x, &y, &z);
-        return std::make_tuple(x, y, z);
+        return from_cwrap<rd::Grid>(self)->get_xyz1(index);
     });
     m.def("_get_cell_corner_xyz1",
           [](py::handle self, size_t index, int corner_nr) {
-              double x = 0;
-              double y = 0;
-              double z = 0;
-              from_cwrap<rd::Grid>(self)->get_cell_corner_xyz1(index, corner_nr,
-                                                               &x, &y, &z);
-              return std::make_tuple(x, y, z);
+              return from_cwrap<rd::Grid>(self)->get_cell_corner_xyz1(
+                  index, corner_nr);
           });
     m.def("_get_corner_xyz", [](py::handle self, size_t i, size_t j, size_t k) {
-        double x = 0;
-        double y = 0;
-        double z = 0;
-        from_cwrap<rd::Grid>(self)->get_corner_xyz(i, j, k, &x, &y, &z);
-        return std::make_tuple(x, y, z);
+        return from_cwrap<rd::Grid>(self)->get_corner_xyz(i, j, k);
     });
     m.def("_get_ij_xy", [](py::handle self, double x, double y, size_t k) {
-        size_t i = 0;
-        size_t j = 0;
-        bool ok = from_cwrap<rd::Grid>(self)->get_ij_from_xy(x, y, k, &i, &j);
-        if (!ok)
+        auto ij = from_cwrap<rd::Grid>(self)->get_ij_from_xy(x, y, k);
+        if (!ij)
             throw std::domain_error(fmt::format(
                 "Could not find the point:({:g},{:g}) in layer:{}", x, y, k));
-        return std::make_tuple(i, j);
+        return *ij;
     });
     m.def("_get_ijk_xyz", [](py::handle self, double x, double y, double z,
                              std::optional<size_t> start_index) {
@@ -423,8 +405,8 @@ PYBIND11_MODULE(_grid, m) {
         for (py::ssize_t i = 0; i < idx_buffer.size; i++) {
             size_t g = checked_index(index_ptr[i]);
             size_t j = 3 * static_cast<size_t>(i);
-            rd_grid->get_xyz1(g, &data_ptr[j], &data_ptr[j + 1],
-                              &data_ptr[j + 2]);
+            std::tie(data_ptr[j], data_ptr[j + 1], data_ptr[j + 2]) =
+                rd_grid->get_xyz1(g);
         }
         return data;
     });
