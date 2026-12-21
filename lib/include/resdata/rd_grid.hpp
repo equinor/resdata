@@ -521,6 +521,10 @@ private:
 
     UnitSystem unit_system;
     int eclipse_version;
+    /** The lgr covering each host cell, indexed by global index. The vector
+        may be shorter than cells; cells beyond its end are not part of an
+        lgr. The grids are owned by the main grid. */
+    std::vector<const rd::Grid *> cell_lgrs;
 
     /** Throws std::invalid_argument unless this is the main grid. */
     void assert_main_grid() const;
@@ -528,6 +532,13 @@ private:
     /** i, j and k must already have been validated against the grid
         dimensions. */
     size_t get_global_index__(size_t i, size_t j, size_t k) const;
+
+    /** Throws std::out_of_range if global_index is not a cell. */
+    void check_cell_index(size_t global_index) const;
+
+    /** Marks the host cell as covered by lgr_grid, which is owned by the main
+        grid. Throws std::out_of_range if global_index is not a cell. */
+    void set_cell_lgr(size_t global_index, const rd::Grid *lgr_grid);
 
     void taint_cells();
     void set_cell_EGRID(size_t i, size_t j, size_t k, double x[4][2],
