@@ -1072,13 +1072,12 @@ static void realloc_index_map(rd::Grid *rd_grid) {
     for (const auto &entry : rd_grid->coarse_cells) {
         rd_coarse_cell_type *coarse_cell = entry.second.get();
 
-        if (rd_coarse_cell_get_num_active(coarse_cell) > 0) {
-            size_t global_index =
-                rd_coarse_cell_iget_active_cell_index(coarse_cell, 0);
-            int active_value = rd_coarse_cell_iget_active_value(coarse_cell, 0);
-            auto active_index = rd_coarse_cell_get_active_index(coarse_cell);
+        if (coarse_cell->get_num_active() > 0) {
+            size_t global_index = coarse_cell->iget_active_cell_index(0);
+            int active_value = coarse_cell->iget_active_value(0);
+            auto active_index = coarse_cell->get_active_index();
             auto active_fracture_index =
-                rd_coarse_cell_get_active_fracture_index(coarse_cell);
+                coarse_cell->get_active_fracture_index();
 
             if (active_value &
                 CELL_ACTIVE_MATRIX) // active->global mapping point to one "random" cell in the coarse group
@@ -1088,7 +1087,7 @@ static void realloc_index_map(rd::Grid *rd_grid) {
                 rd_grid->inv_fracture_index_map[active_fracture_index.value()] =
                     global_index;
 
-            for (size_t gi : rd_coarse_cell_get_index_vector(coarse_cell)) {
+            for (size_t gi : coarse_cell->get_index_vector()) {
                 if (active_value &
                     CELL_ACTIVE_MATRIX) // All cells in the coarse group point to the same active index.
                     rd_grid->index_map[gi] = active_index;
@@ -1132,7 +1131,7 @@ static void set_active_index(rd::Grid *rd_grid) {
         // In the involved path rd_coarse_cell_update_index() only updates
         // the coarse cells' active_index if it is unset.
         for (const auto &entry : rd_grid->coarse_cells)
-            rd_coarse_cell_reset_active_index(entry.second.get());
+            entry.second->reset_active_index();
 
         // 2: Go through all the cells and set the active index. In the
         // case of coarse cells we only set the common active index of
@@ -1157,9 +1156,9 @@ static void set_active_index(rd::Grid *rd_grid) {
                 } else {
                     rd_coarse_cell_type *coarse_cell =
                         rd_grid->iget_coarse_group(cell.coarse_group.value());
-                    rd_coarse_cell_update_index(
-                        coarse_cell, global_index, &active_index,
-                        &active_fracture_index, cell.active);
+                    coarse_cell->update_index(global_index, &active_index,
+                                              &active_fracture_index,
+                                              cell.active);
                 }
             }
         }
@@ -1171,14 +1170,11 @@ static void set_active_index(rd::Grid *rd_grid) {
         for (const auto &entry : rd_grid->coarse_cells) {
             rd_coarse_cell_type *coarse_cell = entry.second.get();
 
-            if (rd_coarse_cell_get_num_active(coarse_cell) > 0) {
-                auto cell_active_index =
-                    rd_coarse_cell_get_active_index(coarse_cell);
-                int cell_active_value =
-                    rd_coarse_cell_iget_active_value(coarse_cell, 0);
+            if (coarse_cell->get_num_active() > 0) {
+                auto cell_active_index = coarse_cell->get_active_index();
+                int cell_active_value = coarse_cell->iget_active_value(0);
 
-                for (size_t global_index :
-                     rd_coarse_cell_get_index_vector(coarse_cell)) {
+                for (size_t global_index : coarse_cell->get_index_vector()) {
                     rd::Cell &cell = rd_grid->cells.at(global_index);
 
                     if (cell_active_value & CELL_ACTIVE_MATRIX)
@@ -1187,8 +1183,7 @@ static void set_active_index(rd::Grid *rd_grid) {
                     // Coarse cell and dual porosity - that is probably close to zero measure.
                     if (cell_active_value & CELL_ACTIVE_FRACTURE) {
                         auto cell_active_fracture_index =
-                            rd_coarse_cell_get_active_fracture_index(
-                                coarse_cell);
+                            coarse_cell->get_active_fracture_index();
                         cell.active_index[FRACTURE_INDEX] =
                             cell_active_fracture_index;
                     }
@@ -1224,7 +1219,7 @@ static void init_coarse_cells(rd::Grid *rd_grid) {
                 rd_coarse_cell_type *coarse_cell = get_or_create_coarse_cell(
                     rd_grid, cell.coarse_group.value());
                 const auto [i, j, k] = rd_grid->get_ijk1(global_index);
-                rd_coarse_cell_update(coarse_cell, i, j, k, global_index);
+                coarse_cell->update(i, j, k, global_index);
             }
         }
     }
@@ -2252,8 +2247,7 @@ static bool compare_coarse_cells(const rd::Grid *g1, const rd::Grid *g2,
     bool equal = true;
     for (const auto &[c, coarse_cell1] : g1->coarse_cells) {
         auto it = g2->coarse_cells.find(c);
-        if (it == g2->coarse_cells.end() ||
-            !rd_coarse_cell_equal(coarse_cell1.get(), it->second.get())) {
+        if (it == g2->coarse_cells.end() || !coarse_cell1->equal(*it->second)) {
             equal = false;
             if (verbose)
                 fprintf(stderr, "Difference in coarse cell:%d \n", c);
@@ -3460,18 +3454,17 @@ void rd::Grid::init_actnum_data(int *actnum) const {
                 this->iget_coarse_group(cell.coarse_group.value());
 
             // 1: Set all the elements in the coarse group to inactive.
-            for (size_t index : rd_coarse_cell_get_index_vector(coarse_cell))
+            for (size_t index : coarse_cell->get_index_vector())
                 actnum[index] = CELL_NOT_ACTIVE;
 
             // 2: Explicitly pick up the active cells from the coarse group
             // and mark them correctly.
             {
-                size_t num_active = rd_coarse_cell_get_num_active(coarse_cell);
+                size_t num_active = coarse_cell->get_num_active();
                 for (size_t j = 0; j < num_active; j++) {
                     size_t global_index =
-                        rd_coarse_cell_iget_active_cell_index(coarse_cell, j);
-                    int active_value =
-                        rd_coarse_cell_iget_active_value(coarse_cell, j);
+                        coarse_cell->iget_active_cell_index(j);
+                    int active_value = coarse_cell->iget_active_value(j);
 
                     actnum[global_index] = active_value;
                 }
