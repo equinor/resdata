@@ -158,9 +158,9 @@ public:
     }
 
     void get_distance(size_t global_index1, size_t global_index2, double *dx,
-                      double *dy, double *dz);
+                      double *dy, double *dz) const;
 
-    double get_cdepth1(size_t global_index);
+    double get_cdepth1(size_t global_index) const;
 
     bool cell_contains_xyz1(size_t global_index, double x, double y,
                             double z) const;
@@ -311,7 +311,8 @@ public:
         This function returns C-based zero offset indices. cell_ */
     std::tuple<size_t, size_t, size_t> get_ijk1(size_t global_index) const;
 
-    std::tuple<double, double, double> get_xyz3(size_t i, size_t j, size_t k);
+    std::tuple<double, double, double> get_xyz3(size_t i, size_t j,
+                                                size_t k) const;
 
     /** Functions to get the 'true' (i.e. UTM or whatever) position (x,y,z).
 
@@ -320,7 +321,7 @@ public:
         average position is on the outside of the cell - hence there is no
         guarantee that the (x,y,z) position returned from this function
         actually is on the inside of the cell. */
-    std::tuple<double, double, double> get_xyz1(size_t global_index);
+    std::tuple<double, double, double> get_xyz1(size_t global_index) const;
 
     bool compare(rd::Grid *g2, bool include_lgr, bool include_nnc,
                  bool verbose);
