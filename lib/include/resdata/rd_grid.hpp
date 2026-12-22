@@ -102,6 +102,13 @@ public:
         return std::nullopt;
     }
 
+    std::optional<int> get_coarse_group(size_t global_index) const {
+        if (global_index < this->corsnum.size() &&
+            this->corsnum[global_index] > 0)
+            return this->corsnum[global_index] - 1;
+        return std::nullopt;
+    }
+
     bool have_coarse_cells() const { return !this->coarse_cells.empty(); }
 
     size_t get_num_coarse_groups() const { return this->coarse_cells.size(); }
@@ -410,6 +417,9 @@ public:
         */
     std::unique_ptr<rd::KW> alloc_hostnum_kw() const;
 
+    /** The CORSNUM keyword, with zero for cells without a coarse group. */
+    std::unique_ptr<rd::KW> alloc_corsnum_kw() const;
+
     bool dual_grid() const {
         return this->dualp_flag != FILEHEAD_SINGLE_POROSITY;
     }
@@ -540,6 +550,10 @@ private:
         HOSTNUM keyword, indexed by global index. Values below one, and cells
         beyond the end of the vector, have no host cell. */
     std::vector<int> hostnum;
+    /** The one based coarse group number of each cell as in the CORSNUM
+        keyword, indexed by global index. Values below one, and cells beyond
+        the end of the vector, are not part of a coarse group. */
+    std::vector<int> corsnum;
 
     /** Throws std::invalid_argument unless this is the main grid. */
     void assert_main_grid() const;
@@ -560,10 +574,14 @@ private:
         Throws std::out_of_range if global_index is not a cell. */
     void set_hostnum(size_t global_index, int value);
 
+    /** Sets the coarse group of a cell as the one based group number in the
+        CORSNUM keyword. Values below one mean no coarse group. Throws
+        std::out_of_range if global_index is not a cell. */
+    void set_corsnum(size_t global_index, int value);
+
     void taint_cells();
     void set_cell_EGRID(size_t i, size_t j, size_t k, double x[4][2],
-                        double y[4][2], double z[4][2], const int *actnum,
-                        const int *corsnum);
+                        double y[4][2], double z[4][2], const int *actnum);
     void set_cell_GRID(int coords_size, const int *coords,
                        const float *corners);
     void init_index_map__(std::vector<std::optional<size_t>> &index_map,
@@ -585,8 +603,7 @@ private:
     void set_lgr_name_EGRID(const rd::File *rd_file, size_t grid_nr);
     void set_lgr_name_GRID(const rd::File *rd_file, size_t grid_nr);
     void init_GRDECL_data_jslice(const float *zcorn, const float *coord,
-                                 const int *actnum, const int *corsnum,
-                                 size_t j);
+                                 const int *actnum, size_t j);
     void init_cell_nnc_info(size_t global_index);
     void init_nnc_cells(const rd::Grid *grid2, const rd::KW *keyword1,
                         const rd::KW *keyword2);
@@ -630,7 +647,6 @@ private:
     void init_coord_section(size_t i, size_t j, float *coord_float,
                             double *coord_double) const;
     void assert_coord_kw();
-    std::unique_ptr<rd::KW> alloc_corsnum_kw() const;
     void fwrite_self_nnc(ERT::FortIO &fortio) const;
     void fwrite_EGRID__(ERT::FortIO &fortio, UnitSystem output_unit);
     std::unique_ptr<rd::KW> alloc_volume_kw_active() const;
