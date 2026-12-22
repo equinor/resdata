@@ -131,12 +131,11 @@ bool rd::CoarseCell::equal(const CoarseCell &other) const {
     return equal;
 }
 
-/*
-  Should not be called more than once with the same arguments; that is
-  not checked.
-*/
-
 void rd::CoarseCell::update(size_t i, size_t j, size_t k, size_t global_index) {
+    if (!this->cell_list.empty() && global_index <= this->cell_list.back())
+        throw std::invalid_argument(
+            "CoarseCell::update: global indices must be strictly increasing");
+
     if (this->ijk) {
         auto &box = *this->ijk;
         box[0] = std::min(box[0], i);
@@ -151,15 +150,6 @@ void rd::CoarseCell::update(size_t i, size_t j, size_t k, size_t global_index) {
     }
 
     this->cell_list.push_back(global_index);
-    this->cell_list_sorted = false;
-}
-
-const std::vector<size_t> &rd::CoarseCell::get_index_vector() {
-    if (!this->cell_list_sorted) {
-        std::sort(this->cell_list.begin(), this->cell_list.end());
-        this->cell_list_sorted = true;
-    }
-    return this->cell_list;
 }
 
 const std::array<size_t, 6> &rd::CoarseCell::get_box() const {
