@@ -5,6 +5,8 @@
 #include <cstddef>
 #include <ios>
 #include <memory>
+#include <optional>
+#include <stdexcept>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -79,6 +81,44 @@ TEST_CASE_METHOD(Tmpdir, "Load EGRID with a single LGR", "[unittest]") {
             }
         }
     }
+}
+
+TEST_CASE_METHOD(
+    Tmpdir,
+    "test_that_cells_past_the_end_of_sparse_storage_have_no_lgr_or_"
+    "nnc_and_out_of_range_cells_throw",
+    "[unittest]") {
+    auto grid = load_egrid_with_single_lgr(dirname / "SPARSE.EGRID", 3, 3, 3, 2,
+                                           2, 2, 1, 1, 1, "LGR1");
+    const size_t host_index = 13;
+    const size_t last_index = grid->get_global_size() - 1;
+
+    REQUIRE(grid->get_cell_lgr1(host_index) == grid->get_lgr("LGR1"));
+    REQUIRE(grid->get_cell_lgr1(0) == nullptr);
+    REQUIRE(grid->get_cell_lgr1(last_index) == nullptr);
+    REQUIRE(grid->get_cell_nnc_info1(last_index) == nullptr);
+
+    REQUIRE_THROWS_AS(grid->get_cell_lgr1(last_index + 1), std::out_of_range);
+    REQUIRE_THROWS_AS(grid->get_cell_nnc_info1(last_index + 1),
+                      std::out_of_range);
+    REQUIRE_THROWS_AS(grid->add_self_nnc(last_index + 1, 0, 0),
+                      std::out_of_range);
+}
+
+TEST_CASE_METHOD(Tmpdir,
+                 "test_that_egrid_write_of_an_lgr_preserves_the_host_cells",
+                 "[unittest]") {
+    auto grid = load_egrid_with_single_lgr(dirname / "HOST.EGRID", 3, 3, 3, 2,
+                                           2, 2, 1, 1, 1, "LGR1");
+    auto filename = dirname / "HOST_WRITTEN.EGRID";
+    grid->fwrite_EGRID(filename.string().c_str(), UnitSystem::METRIC);
+
+    auto reloaded = rd::Grid::read(filename);
+    const rd::Grid *lgr = reloaded->get_lgr("LGR1");
+    REQUIRE(reloaded->get_cell_lgr1(13) == lgr);
+    for (size_t i = 0; i < lgr->get_global_size(); i++)
+        REQUIRE(lgr->get_host_cell(i) == std::optional<size_t>{13});
+    REQUIRE(reloaded->test_lgr_consistency());
 }
 
 TEST_CASE_METHOD(Tmpdir,
