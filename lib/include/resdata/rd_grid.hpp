@@ -11,7 +11,10 @@
 #include <string>
 #include <unordered_map>
 
+#include <ert/geometry/geo_polygon.hpp>
+#include <resdata/FortIO.hpp>
 #include <resdata/rd_coarse_cell.hpp>
+#include <resdata/rd_file.hpp>
 #include <resdata/rd_kw.hpp>
 #include <resdata/rd_kw_magic.hpp>
 #include <resdata/nnc_info.hpp>
@@ -26,6 +29,7 @@
 
 namespace rd {
 struct Cell;
+struct Point;
 class Grid;
 } // namespace rd
 using rd_grid_ptr = std::unique_ptr<rd::Grid>;
@@ -44,73 +48,6 @@ public:
     /** Copies would share the cell back references to the original grid. */
     Grid(const Grid &) = delete;
     Grid &operator=(const Grid &) = delete;
-
-    size_t
-        lgr_nr; /* EGRID files: corresponds to item 4 in gridhead - 0 for the main grid.
-                   GRID files: 0 for the main grid, then 1 -> number of LGRs in
-                               order read from file*/
-    std::string name;  /* the name of the file for the main grid
-                        - name of the lgr for lgrs. */
-    size_t ny, nz, nx; /* validated in the constructor */
-    size_t size;       /* == nx*ny*nz */
-    size_t total_active;
-    size_t total_active_fracture;
-    std::vector<std::optional<size_t>>
-        index_map;                     /* this a list of nx*ny*nz elements,
-                      where nullopt means inactive cell. */
-    std::vector<size_t> inv_index_map; /* this is list of total_active elements
-                                          - which point back to the index_map. */
-    std::vector<std::optional<size_t>>
-        fracture_index_map; /* For fractures: this a list of nx*ny*nz elements,
-                               where nullopt means inactive cell .*/
-    std::vector<size_t>
-        inv_fracture_index_map; /* For fractures: this is list of total_active elements
-                                   - which point back to the index_map. */
-    std::vector<Cell> cells;
-
-    std::optional<std::string>
-        parent_name; /* the name of the parent for a nested lgr
-                        - for the main grid, and also a lgr descending directly
-                        from the main grid this will be nullopt. */
-    std::unordered_map<std::string, rd::Grid *> children;
-    const rd::Grid *parent_grid; /* the parent grid for this (lgr)
-                                         - NULL for the main grid. */
-    const rd::Grid *global_grid; /* the global grid
-                                        - NULL for the main grid. */
-
-    bool coarsening_active;
-    /** Group numbers are file supplied and may be sparse, so the groups are
-        stored by number rather than in a vector indexed by number. */
-    std::unordered_map<int, std::unique_ptr<rd::CoarseCell>> coarse_cells;
-    /** the two fields below are for *storing* lgr grid instances. observe
-        that these fields will be NULL for lgr grids, i.e. grids with
-        lgr_nr > 0. */
-    std::vector<rd_grid_ptr>
-        LGR_list; /* a vector of rd_grid instances for LGRs. The index
-                     corresponds to the order LGRs are read from file.
-                     The vector is empty except for the main grid.*/
-    std::vector<size_t>
-        lgr_index_map; /* a vector that maps LGR-nr for EGRID files to index into the LGR_list.*/
-    std::unordered_map<std::string, rd::Grid *>
-        LGR_hash; /* a hash of pointers to rd_grid instances - for name based lookup of lgr. */
-    int parent_box[6]; /* integers i1,i2, j1,j2, k1,k2 of the parent grid region
-                          containing this lgr. the indices are inclusive - zero offset */
-
-    int dualp_flag;
-    bool mapaxes_enabled;
-    double unit_x[2];
-    double unit_y[2];
-    double origo[2];
-    std::optional<std::array<float, 6>> mapaxes;
-    std::unique_ptr<rd::KW> coord_kw{
-        nullptr}; /* Retained for writing the grid to file.
-                                    In principal it should be possible to
-                                    recalculate this from the cell coordinates,
-                                    but in cases with skewed cells this has proved
-                                    numerically challenging. */
-
-    UnitSystem unit_system;
-    int eclipse_version;
 
     UnitSystem get_unit_system() const { return this->unit_system; }
 
@@ -518,7 +455,177 @@ public:
                                    const rd::KW *mapaxes_kw = nullptr);
 
 private:
+    size_t
+        lgr_nr; /* EGRID files: corresponds to item 4 in gridhead - 0 for the main grid.
+                   GRID files: 0 for the main grid, then 1 -> number of LGRs in
+                               order read from file*/
+    std::string name;  /* the name of the file for the main grid
+                        - name of the lgr for lgrs. */
+    size_t ny, nz, nx; /* validated in the constructor */
+    size_t size;       /* == nx*ny*nz */
+    size_t total_active;
+    size_t total_active_fracture;
+    std::vector<std::optional<size_t>>
+        index_map;                     /* this a list of nx*ny*nz elements,
+                      where nullopt means inactive cell. */
+    std::vector<size_t> inv_index_map; /* this is list of total_active elements
+                                          - which point back to the index_map. */
+    std::vector<std::optional<size_t>>
+        fracture_index_map; /* For fractures: this a list of nx*ny*nz elements,
+                               where nullopt means inactive cell .*/
+    std::vector<size_t>
+        inv_fracture_index_map; /* For fractures: this is list of total_active elements
+                                   - which point back to the index_map. */
+    std::vector<Cell> cells;
+
+    std::optional<std::string>
+        parent_name; /* the name of the parent for a nested lgr
+                        - for the main grid, and also a lgr descending directly
+                        from the main grid this will be nullopt. */
+    std::unordered_map<std::string, rd::Grid *> children;
+    const rd::Grid *parent_grid; /* the parent grid for this (lgr)
+                                         - NULL for the main grid. */
+    const rd::Grid *global_grid; /* the global grid
+                                        - NULL for the main grid. */
+
+    bool coarsening_active;
+    /** Group numbers are file supplied and may be sparse, so the groups are
+        stored by number rather than in a vector indexed by number. */
+    std::unordered_map<int, std::unique_ptr<rd::CoarseCell>> coarse_cells;
+    /** the two fields below are for *storing* lgr grid instances. observe
+        that these fields will be NULL for lgr grids, i.e. grids with
+        lgr_nr > 0. */
+    std::vector<rd_grid_ptr>
+        LGR_list; /* a vector of rd_grid instances for LGRs. The index
+                     corresponds to the order LGRs are read from file.
+                     The vector is empty except for the main grid.*/
+    std::vector<size_t>
+        lgr_index_map; /* a vector that maps LGR-nr for EGRID files to index into the LGR_list.*/
+    std::unordered_map<std::string, rd::Grid *>
+        LGR_hash; /* a hash of pointers to rd_grid instances - for name based lookup of lgr. */
+    int parent_box[6]; /* integers i1,i2, j1,j2, k1,k2 of the parent grid region
+                          containing this lgr. the indices are inclusive - zero offset */
+
+    int dualp_flag;
+    bool mapaxes_enabled;
+    double unit_x[2];
+    double unit_y[2];
+    double origo[2];
+    std::optional<std::array<float, 6>> mapaxes;
+    std::unique_ptr<rd::KW> coord_kw{
+        nullptr}; /* Retained for writing the grid to file.
+                                    In principal it should be possible to
+                                    recalculate this from the cell coordinates,
+                                    but in cases with skewed cells this has proved
+                                    numerically challenging. */
+
+    UnitSystem unit_system;
+    int eclipse_version;
+
     /** Throws std::invalid_argument unless this is the main grid. */
     void assert_main_grid() const;
+
+    /** i, j and k must already have been validated against the grid
+        dimensions. */
+    size_t get_global_index__(size_t i, size_t j, size_t k) const;
+
+    void taint_cells();
+    void set_cell_EGRID(size_t i, size_t j, size_t k, double x[4][2],
+                        double y[4][2], double z[4][2], const int *actnum,
+                        const int *corsnum);
+    void set_cell_GRID(int coords_size, const int *coords,
+                       const float *corners);
+    void init_index_map__(std::vector<std::optional<size_t>> &index_map,
+                          std::vector<size_t> &inv_index_map, int active_mask,
+                          int type_index) const;
+    void realloc_index_map();
+    void set_active_index();
+    void update_index();
+    rd::CoarseCell *get_or_create_coarse_cell(int coarse_nr);
+    void init_coarse_cells();
+    void init_mapaxes(bool apply_mapaxes, const float *mapaxes);
+
+    /** Adds lgr_grid to this main grid, which takes ownership. */
+    rd::Grid *add_lgr(rd_grid_ptr lgr_grid);
+    void install_lgr_common(rd::Grid *lgr_grid);
+    /** Installs lgr_grid as an lgr of this (host) grid. */
+    void install_lgr_EGRID(rd::Grid *lgr_grid, const int *hostnum);
+    void install_lgr_GRID(rd::Grid *lgr_grid);
+    void set_lgr_name_EGRID(const rd::File *rd_file, size_t grid_nr);
+    void set_lgr_name_GRID(const rd::File *rd_file, size_t grid_nr);
+    void init_GRDECL_data_jslice(const float *zcorn, const float *coord,
+                                 const int *actnum, const int *corsnum,
+                                 size_t j);
+    void init_cell_nnc_info(size_t global_index);
+    void init_nnc_cells(const rd::Grid *grid2, const rd::KW *keyword1,
+                        const rd::KW *keyword2);
+    void init_nnc(rd::File *rd_file);
+    void init_nnc_amalgamated(rd::File *rd_file);
+
+    bool compare_coarse_cells(const rd::Grid *g2, bool verbose) const;
+    bool compare_cells(rd::Grid *g2, bool include_nnc, bool verbose);
+    bool compare_index(const rd::Grid *g2, bool verbose) const;
+    bool compare_mapaxes(const rd::Grid *g2, bool verbose) const;
+    bool compare__(rd::Grid *g2, bool include_nnc, bool verbose);
+
+    bool cell_contains_xyz3(size_t i, size_t j, size_t k, double x, double y,
+                            double z) const;
+    std::optional<size_t> box_contains_xyz(std::vector<bool> &visited,
+                                           size_t i1, size_t i2, size_t j1,
+                                           size_t j2, size_t k1, size_t k2,
+                                           const rd::Point *p) const;
+    std::optional<size_t>
+    get_global_index_from_xyz_around_box(std::vector<bool> &visited,
+                                         size_t start_index, size_t delta,
+                                         const rd::Point *p) const;
+    bool sublayer_contanins_xy__(double x, double y, size_t k, size_t i1,
+                                 size_t i2, size_t j1, size_t j2,
+                                 rd::Polygon *polygon) const;
+    double get_top1(size_t global_index) const;
+    double get_bottom1(size_t global_index) const;
+    std::optional<size_t> get_property_index__(const rd::KW *rd_kw, size_t i,
+                                               size_t j, size_t k) const;
+    bool test_lgr_consistency2(const rd::Grid *child) const;
+
+    void fwrite_GRID__(int coords_size, ERT::FortIO &fortio,
+                       UnitSystem output_unit) const;
+    void fwrite_main_EGRID_header(ERT::FortIO &fortio,
+                                  UnitSystem output_unit) const;
+    std::optional<size_t> get_bottom_valid_index(size_t i, size_t j) const;
+    std::optional<size_t> get_top_valid_index(size_t i, size_t j) const;
+    bool init_coord_section__(size_t i, size_t j, size_t i_corner,
+                              size_t j_corner, bool force_set,
+                              float *coord_float, double *coord_double) const;
+    void init_coord_section(size_t i, size_t j, float *coord_float,
+                            double *coord_double) const;
+    void assert_coord_kw();
+    std::unique_ptr<rd::KW> alloc_hostnum_kw() const;
+    std::unique_ptr<rd::KW> alloc_corsnum_kw() const;
+    void fwrite_self_nnc(ERT::FortIO &fortio) const;
+    void fwrite_EGRID__(ERT::FortIO &fortio, UnitSystem output_unit);
+    std::unique_ptr<rd::KW> alloc_volume_kw_active() const;
+    std::unique_ptr<rd::KW> alloc_volume_kw_global() const;
+
+    static rd_grid_ptr
+    alloc_GRDECL_kw__(rd::Grid *global_grid, int dualp_flag, bool apply_mapaxes,
+                      const rd::KW *gridhead_kw, const rd::KW *zcorn_kw,
+                      const rd::KW *coord_kw, const rd::KW *gridunit_kw,
+                      const rd::KW *mapaxes_kw, const rd::KW *corsnum_kw,
+                      const rd::KW *actnum_kw);
+    static rd_grid_ptr alloc_EGRID__(rd::Grid *main_grid,
+                                     const rd::File *rd_file, size_t grid_nr,
+                                     bool apply_mapaxes);
+    static rd_grid_ptr alloc_EGRID(const char *grid_file, bool apply_mapaxes);
+    static rd_grid_ptr
+    alloc_GRID_data__(rd::Grid *global_grid, size_t num_coords,
+                      UnitSystem unit_system, int dualp_flag,
+                      bool apply_mapaxes, size_t nx, size_t ny, size_t nz,
+                      size_t grid_nr, int coords_size, const int **coords,
+                      const float **corners, const float *mapaxes);
+    static rd_grid_ptr alloc_GRID__(rd::Grid *global_grid,
+                                    const rd::File *rd_file, size_t cell_offset,
+                                    size_t grid_nr, int dualp_flag,
+                                    bool apply_mapaxes);
+    static rd_grid_ptr alloc_GRID(const char *grid_file, bool apply_mapaxes);
 };
 } // namespace rd
