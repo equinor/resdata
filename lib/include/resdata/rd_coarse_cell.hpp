@@ -14,8 +14,7 @@ class CoarseCell {
     std::optional<size_t> active_index;
     std::optional<size_t> active_fracture_index;
 
-    // Sorted lazily by get_index_vector().
-    bool cell_list_sorted{false};
+    // Sorted ascending, as update() requires increasing global indices.
     std::vector<size_t> cell_list;
     std::vector<size_t> active_cells;
     std::vector<int> active_values;
@@ -26,6 +25,9 @@ public:
     /** Compares the coarse cells, and prints both to stdout if they differ. */
     bool equal(const CoarseCell &other) const;
 
+    /** Adds the cell (i, j, k) with global_index to the coarse cell. The
+        global indices must be strictly increasing between calls, otherwise
+        std::invalid_argument is thrown. */
     void update(size_t i, size_t j, size_t k, size_t global_index);
 
     /** The bounding box of the coarse cell as {i1, i2, j1, j2, k1, k2}.
@@ -34,7 +36,9 @@ public:
 
     /** The global indices of all the cells in the coarse group, sorted
         ascending. */
-    const std::vector<size_t> &get_index_vector();
+    const std::vector<size_t> &get_index_vector() const {
+        return this->cell_list;
+    }
 
     void reset_active_index();
 

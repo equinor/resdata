@@ -8,10 +8,12 @@
  */
 
 #include <catch2/catch_test_macros.hpp>
+#include <resdata/rd_coarse_cell.hpp>
 #include <resdata/rd_grid.hpp>
 #include <resdata/rd_kw.hpp>
 #include <resdata/rd_kw_magic.hpp>
 #include <limits>
+#include <stdexcept>
 #include <vector>
 
 #include "grid_fixtures.hpp"
@@ -143,6 +145,30 @@ TEST_CASE_METHOD(Tmpdir, "Load EGRID with extreme coarse group numbers",
             REQUIRE(grid->get_num_coarse_groups() == 0);
             for (size_t i = 0; i < size; i++)
                 REQUIRE(!grid->cell_in_coarse_group1(i));
+        }
+    }
+}
+
+TEST_CASE("Coarse cell requires strictly increasing global indices",
+          "[unittest]") {
+    GIVEN("A coarse cell with cells added in increasing global index order") {
+        rd::CoarseCell coarse_cell;
+        coarse_cell.update(0, 0, 0, 3);
+        coarse_cell.update(1, 0, 0, 7);
+
+        THEN("The index vector lists the cells in that order") {
+            REQUIRE(coarse_cell.get_index_vector() ==
+                    std::vector<size_t>{3, 7});
+        }
+
+        THEN("Adding a cell with a lower global index throws") {
+            REQUIRE_THROWS_AS(coarse_cell.update(0, 1, 0, 5),
+                              std::invalid_argument);
+        }
+
+        THEN("Adding the same global index again throws") {
+            REQUIRE_THROWS_AS(coarse_cell.update(1, 0, 0, 7),
+                              std::invalid_argument);
         }
     }
 }
