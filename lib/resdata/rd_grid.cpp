@@ -506,7 +506,6 @@ struct rd::Cell {
         [2]; /* [0]: The active matrix index; [1]: the active fracture index.
                 nullopt when the cell is not active. */
     int cell_flags;
-    std::unique_ptr<rd::NNCInfo> nnc_info; /* Non-neighbour connection info*/
 
     /** Observe that when allocating based on a grid file not all cells are
         necessarily accessed beyond this constructor. In general not all cells
@@ -554,7 +553,7 @@ struct rd::Cell {
     Cell(const Cell &) = delete;
     Cell &operator=(const Cell &) = delete;
 
-    bool compare(const Cell &other, bool include_nnc) const {
+    bool compare(const Cell &other) const {
         if (active != other.active ||
             active_index[0] != other.active_index[0] ||
             active_index[1] != other.active_index[1])
@@ -564,8 +563,7 @@ struct rd::Cell {
             if (!corner_list[i].compare(other.corner_list[i]))
                 return false;
 
-        return !include_nnc ||
-               rd::NNCInfo::equal(nnc_info.get(), other.nnc_info.get());
+        return true;
     }
 
     void dump_ascii(size_t i, size_t j, size_t k,
@@ -1657,18 +1655,21 @@ rd_grid_ptr rd::Grid::read_grdecl(size_t nx, size_t ny, size_t nz,
                              mapaxes_kw, NULL, actnum_kw);
 }
 
-void rd::Grid::init_cell_nnc_info(size_t global_index) {
-    rd::Cell &grid_cell = this->cells.at(global_index);
+void rd::Grid::add_nnc(size_t cell_index, size_t other_lgr_nr,
+                       size_t other_cell_index, size_t nnc_index) {
+    this->check_cell_index(cell_index);
+    if (this->cell_nnc_infos.size() <= cell_index)
+        this->cell_nnc_infos.resize(cell_index + 1);
 
-    if (!grid_cell.nnc_info)
-        grid_cell.nnc_info = std::make_unique<rd::NNCInfo>(this->lgr_nr);
+    auto &nnc_info = this->cell_nnc_infos[cell_index];
+    if (!nnc_info)
+        nnc_info = std::make_unique<rd::NNCInfo>(this->lgr_nr);
+    nnc_info->add_nnc(other_lgr_nr, other_cell_index, nnc_index);
 }
 
 void rd::Grid::add_self_nnc(size_t cell_index1, size_t cell_index2,
                             size_t nnc_index) {
-    const rd::Cell &grid_cell = this->cells.at(cell_index1);
-    this->init_cell_nnc_info(cell_index1);
-    grid_cell.nnc_info->add_nnc(this->lgr_nr, cell_index2, nnc_index);
+    this->add_nnc(cell_index1, this->lgr_nr, cell_index2, nnc_index);
 }
 
 /** This function populates nnc_info for cells with non neighbour
@@ -1723,10 +1724,8 @@ void rd::Grid::init_nnc_cells(const rd::Grid *grid2, const rd::KW *keyword1,
              (grid2_cell_index >= grid2->size)))
             break;
 
-        const rd::Cell &grid1_cell = this->cells.at(grid1_cell_index);
-        this->init_cell_nnc_info(grid1_cell_index);
-        grid1_cell.nnc_info->add_nnc(grid2->lgr_nr, grid2_cell_index,
-                                     nnc_index);
+        this->add_nnc(grid1_cell_index, grid2->lgr_nr, grid2_cell_index,
+                      nnc_index);
     }
 }
 
@@ -2270,7 +2269,12 @@ bool rd::Grid::compare_cells(rd::Grid *g2, bool include_nnc, bool verbose) {
         rd::Cell &c1 = this->cells.at(g);
         rd::Cell &c2 = g2->cells.at(g);
 
-        if (!c1.compare(c2, include_nnc) ||
+        auto nnc_equal = [&] {
+            return rd::NNCInfo::equal(this->get_cell_nnc_info1(g),
+                                      g2->get_cell_nnc_info1(g));
+        };
+
+        if (!c1.compare(c2) || (include_nnc && !nnc_equal()) ||
             this->get_host_cell(g) != g2->get_host_cell(g) ||
             this->get_coarse_group(g) != g2->get_coarse_group(g)) {
             if (verbose) {
@@ -2278,9 +2282,7 @@ bool rd::Grid::compare_cells(rd::Grid *g2, bool include_nnc, bool verbose) {
 
                 printf("Difference in cell: %zu : %zu,%zu,%zu  nnc_equal:%d "
                        "Volume:%g \n",
-                       g, i, j, k,
-                       rd::NNCInfo::equal(c1.nnc_info.get(), c2.nnc_info.get()),
-                       c1.get_volume());
+                       g, i, j, k, nnc_equal(), c1.get_volume());
                 printf("-------------------------------------------------------"
                        "----------\n");
                 c1.dump_ascii(i, j, k, this->get_host_cell(g),
@@ -2885,7 +2887,10 @@ double rd::Grid::get_cell_dy1(size_t global_index) const {
 }
 
 rd::NNCInfo *rd::Grid::get_cell_nnc_info1(size_t global_index) const {
-    return this->cells.at(global_index).nnc_info.get();
+    this->check_cell_index(global_index);
+    return global_index < this->cell_nnc_infos.size()
+               ? this->cell_nnc_infos[global_index].get()
+               : nullptr;
 }
 
 /** Global index in [0,...,nx*ny*nz) */
@@ -3581,8 +3586,7 @@ void rd::Grid::fwrite_self_nnc(ERT::FortIO &fortio) const {
     std::vector<int> g1(0, default_index);
     std::vector<int> g2(0, default_index);
     for (size_t g = 0; g < this->get_global_size(); g++) {
-        const rd::Cell &cell = this->cells.at(g);
-        auto &nnc_info = cell.nnc_info;
+        rd::NNCInfo *nnc_info = this->get_cell_nnc_info1(g);
         if (nnc_info) {
             const rd::NNCVector *nnc_vector = nnc_info->get_self_vector();
             if (!nnc_vector)

@@ -293,6 +293,13 @@ public:
         trannnc_kw.fwrite(init_file ); */
     void add_self_nnc(size_t cell_index1, size_t cell_index2, size_t nnc_index);
 
+    /** Adds the directed non-neighbour connection from the cell with global
+        index cell_index in this grid to cell other_cell_index in the grid
+        with number other_lgr_nr. Throws std::out_of_range if cell_index is
+        not a cell. */
+    void add_nnc(size_t cell_index, size_t other_lgr_nr,
+                 size_t other_cell_index, size_t nnc_index);
+
     std::unique_ptr<rd::KW> alloc_volume_kw(bool active_size) const;
 
     std::optional<std::unique_ptr<rd::KW>> alloc_mapaxes_kw() const;
@@ -554,6 +561,10 @@ private:
         keyword, indexed by global index. Values below one, and cells beyond
         the end of the vector, are not part of a coarse group. */
     std::vector<int> corsnum;
+    /** The non-neighbour connections of each cell, indexed by global index.
+        The vector may be shorter than cells; cells beyond its end have no
+        non-neighbour connections. */
+    std::vector<std::unique_ptr<rd::NNCInfo>> cell_nnc_infos;
 
     /** Throws std::invalid_argument unless this is the main grid. */
     void assert_main_grid() const;
@@ -604,7 +615,6 @@ private:
     void set_lgr_name_GRID(const rd::File *rd_file, size_t grid_nr);
     void init_GRDECL_data_jslice(const float *zcorn, const float *coord,
                                  const int *actnum, size_t j);
-    void init_cell_nnc_info(size_t global_index);
     void init_nnc_cells(const rd::Grid *grid2, const rd::KW *keyword1,
                         const rd::KW *keyword2);
     void init_nnc(rd::File *rd_file);
