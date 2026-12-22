@@ -9,11 +9,14 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <resdata/rd_coarse_cell.hpp>
+#include <resdata/rd_file.hpp>
 #include <resdata/rd_grid.hpp>
 #include <resdata/rd_kw.hpp>
 #include <resdata/rd_kw_magic.hpp>
+#include <cstddef>
 #include <limits>
 #include <stdexcept>
+#include <optional>
 #include <vector>
 
 #include "grid_fixtures.hpp"
@@ -171,4 +174,70 @@ TEST_CASE("Coarse cell requires strictly increasing global indices",
                               std::invalid_argument);
         }
     }
+}
+
+TEST_CASE_METHOD(Tmpdir,
+                 "test_that_egrid_write_preserves_coarse_groups_only_when_"
+                 "present",
+                 "[unittest]") {
+    const size_t nx = 3, ny = 3, nz = 3;
+    std::vector<int> corsnum(nx * ny * nz, 0);
+    corsnum[0] = 1;
+    corsnum[1] = 1;
+
+    auto coarse = load_egrid_with_coarse_groups(dirname / "COARSE.EGRID", nx,
+                                                ny, nz, corsnum.data());
+    auto coarse_filename = dirname / "COARSE_WRITTEN.EGRID";
+    coarse->fwrite_EGRID(coarse_filename.string().c_str(), UnitSystem::METRIC);
+    auto coarse_reloaded = rd::Grid::read(coarse_filename);
+    REQUIRE(coarse_reloaded->get_coarse_group(0) == std::optional<int>{0});
+    REQUIRE(coarse_reloaded->get_coarse_group(1) == std::optional<int>{0});
+    REQUIRE_FALSE(coarse_reloaded->get_coarse_group(2).has_value());
+
+    auto plain = rd::Grid::make_rectangular(nx, ny, nz, 1.0, 1.0, 1.0, nullptr);
+    auto plain_filename = dirname / "PLAIN_WRITTEN.EGRID";
+    plain->fwrite_EGRID(plain_filename.string().c_str(), UnitSystem::METRIC);
+    auto plain_reloaded = rd::Grid::read(plain_filename);
+    REQUIRE_FALSE(plain_reloaded->have_coarse_cells());
+    REQUIRE_FALSE(plain_reloaded->get_coarse_group(0).has_value());
+}
+
+TEST_CASE_METHOD(Tmpdir,
+                 "test_that_egrid_write_keeps_corsnum_keyword_without_groups",
+                 "[unittest]") {
+    const size_t nx = 2, ny = 2, nz = 2;
+    std::vector<int> corsnum(nx * ny * nz, 0);
+
+    auto grid = load_egrid_with_coarse_groups(dirname / "ZERO.EGRID", nx, ny,
+                                              nz, corsnum.data());
+    auto filename = dirname / "ZERO_WRITTEN.EGRID";
+    grid->fwrite_EGRID(filename.string().c_str(), UnitSystem::METRIC);
+
+    REQUIRE(rd::File::open(filename.string())->has_kw(CORSNUM_KW));
+}
+
+TEST_CASE_METHOD(Tmpdir,
+                 "test_that_dual_porosity_grid_fracture_record_without_coarse_"
+                 "group_clears_the_matrix_coarse_group",
+                 "[unittest]") {
+    // A dual porosity GRID file has twice the layers, where the fracture
+    // records of the second half update the same cells as the matrix records.
+    auto filename = dirname / "DUALP_CORSNUM.GRID";
+    {
+        auto fortio = make_fortio_writer(filename);
+        write_grid_dimens(fortio, 1, 1, 2);
+        write_grid_mapunits(fortio);
+        write_grid_gridunit(fortio);
+        write_grid_radial_false(fortio);
+        for (int k = 1; k <= 2; k++) {
+            const int corsnum = (k == 1) ? 1 : 0;
+            const int coords[7] = {1, 1, k, k, 1, 0, corsnum};
+            write_int_kw(fortio, COORDS_KW, coords, 7);
+            write_float_kw(fortio, CORNERS_KW, UNIT_CELL_CORNERS, 24);
+        }
+    }
+
+    auto grid = rd::Grid::read(filename);
+    REQUIRE(grid->dual_grid());
+    REQUIRE_FALSE(grid->get_coarse_group(0).has_value());
 }

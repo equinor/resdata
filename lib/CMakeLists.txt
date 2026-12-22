@@ -229,6 +229,8 @@ add_executable(
   tests/test_rd_grid_compare.cpp
   tests/test_rd_grid_misc.cpp
   tests/test_rd_grid_bounds_checking.cpp
+  tests/test_rd_grid_get_distance_benchmark.cpp
+  tests/test_rd_grid_index_benchmark.cpp
   tests/test_rd_sum.cpp
   tests/test_rd_type.cpp
   tests/test_rd_kw.cpp
