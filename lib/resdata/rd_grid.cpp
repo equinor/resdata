@@ -2650,9 +2650,9 @@ rd::Grid::get_ij_from_xy(double x, double y, size_t k) const {
 }
 
 void rd::Grid::get_distance(size_t global_index1, size_t global_index2,
-                            double *dx, double *dy, double *dz) {
-    rd::Cell &cell1 = this->cells.at(global_index1);
-    rd::Cell &cell2 = this->cells.at(global_index2);
+                            double *dx, double *dy, double *dz) const {
+    const rd::Cell &cell1 = this->cells.at(global_index1);
+    const rd::Cell &cell2 = this->cells.at(global_index2);
 
     const rd::Point center1 = cell1.get_center();
     const rd::Point center2 = cell2.get_center();
@@ -2692,14 +2692,15 @@ rd::Grid::get_ijk1(size_t global_index) const {
     return {i_index, j_index, k_index};
 }
 
-std::tuple<double, double, double> rd::Grid::get_xyz1(size_t global_index) {
-    rd::Cell &cell = this->cells.at(global_index);
+std::tuple<double, double, double>
+rd::Grid::get_xyz1(size_t global_index) const {
+    const rd::Cell &cell = this->cells.at(global_index);
     const rd::Point center = cell.get_center();
     return {center.x, center.y, center.z};
 }
 
 std::tuple<double, double, double> rd::Grid::get_xyz3(size_t i, size_t j,
-                                                      size_t k) {
+                                                      size_t k) const {
     return this->get_xyz1(this->get_global_index__(i, j, k));
 }
 
@@ -2760,8 +2761,8 @@ std::tuple<double, double, double> rd::Grid::get_corner_xyz(size_t i, size_t j,
     }
 }
 
-double rd::Grid::get_cdepth1(size_t global_index) {
-    rd::Cell &cell = this->cells.at(global_index);
+double rd::Grid::get_cdepth1(size_t global_index) const {
+    const rd::Cell &cell = this->cells.at(global_index);
     return cell.get_center().z;
 }
 
